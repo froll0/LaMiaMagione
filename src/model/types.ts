@@ -35,10 +35,79 @@ export interface FacilityDef {
   blurb: string;
 }
 
+/** Cosa produce un ordine quando è concluso. */
+export interface Reward {
+  items?: { name: string; qty: number; note?: string }[];
+  gold?: number;
+  defenders?: number;
+  boon?: Omit<Boon, 'id'> & { days?: number };
+  /** Tiro da fare alla consegna (es. pari/dispari). */
+  roll?: 'gambling' | 'trinket' | 'observatory' | 'spellcaster' | 'theater';
+  /** Cambi di stato della stanza alla consegna. */
+  lieutenants?: number;
+  army?: Army;
+  creature?: string;
+  walls?: boolean;
+  /** Testo per il Master (ricerche, incarichi). */
+  note?: string;
+}
+
 export interface Project {
   label: string;
   daysTotal: number;
   daysDone: number;
+  /** Cosa arriva a lavoro finito. */
+  output?: Reward;
+}
+
+/** Opzione scelta per l'ordine della stanza, con i valori inseriti dal giocatore. */
+export interface Task {
+  id: string;
+  params: Record<string, string>;
+}
+
+/** Oggetto conservato nel Forziere della magione. */
+export interface StashItem {
+  id: string;
+  name: string;
+  qty: number;
+  note?: string;
+  /** Struttura che l'ha prodotto, o evento. */
+  source: string;
+  turn: number;
+}
+
+export type BoonKind =
+  | 'charm'
+  | 'meditation'
+  | 'guardian'
+  | 'mercenary'
+  | 'refugees'
+  | 'spellcaster'
+  | 'favor'
+  | 'letter'
+  | 'theater'
+  | 'spies'
+  | 'training'
+  | 'runes'
+  | 'rites';
+
+/** Un beneficio attivo: amuleti, rune, ospiti, favori… */
+export interface Boon {
+  id: string;
+  kind: BoonKind;
+  name: string;
+  detail: string;
+  /** Giorno in cui scade (escluso); senza = finché non si usa o si congeda. */
+  untilDay?: number;
+  /** Se il bastione viene attaccato, il beneficio finisce (rifugiati, incantatore). */
+  endsOnAttack?: boolean;
+}
+
+/** Esercito della Sala della guerra. */
+export interface Army {
+  guards: number;
+  mounted: boolean;
 }
 
 /** Un gregario: lavora in una struttura speciale ed esegue i suoi ordini. */
@@ -75,6 +144,18 @@ export interface Room {
   shutdownTurns?: number;
   /** Solo Armeria: equipaggiamento pronto per il prossimo attacco. */
   stocked?: boolean;
+  /** Variante dell'ordine scelta (es. cosa fabbricare) e i suoi valori. */
+  task?: Task;
+  /** Impostazioni della struttura (tipo di giardino, istruttore, gilda…). */
+  setup?: Record<string, string>;
+  /** Giorni di lavori interni (es. riconversione del giardino): niente ordini. */
+  busyDays?: number;
+  /** Sala della guerra: luogotenenti (2 all'inizio, massimo 10). */
+  lieutenants?: number;
+  /** Sala della guerra: esercito radunato. */
+  army?: Army;
+  /** Serraglio: creature ospitate (contano come difensori). */
+  creatures?: string[];
 }
 
 export type LogKind = 'order' | 'event' | 'build' | 'info';
@@ -90,7 +171,7 @@ export interface LogEntry {
 }
 
 export interface Bastion {
-  version: 3;
+  version: 4;
   name: string;
   /** Livello del personaggio proprietario: determina gli slot speciali. */
   level: number;
@@ -101,6 +182,13 @@ export interface Bastion {
   /** Il bastione è interamente circondato da mura difensive. */
   wallsComplete: boolean;
   rooms: Room[];
+  /** Il Forziere: tutto ciò che ordini ed eventi hanno prodotto. */
+  stash: StashItem[];
+  boons: Boon[];
+  /** Turni consecutivi senza alcun ordine (né Mantenere): al livello del personaggio i gregari se ne vanno. */
+  idleTurns: number;
+  /** I gregari hanno abbandonato la magione per incuria. */
+  abandoned?: boolean;
   log: LogEntry[];
 }
 
@@ -111,4 +199,6 @@ export interface TurnResult {
   title: string;
   detail: string;
   highlight?: 'magic' | 'good' | 'bad';
+  /** Oggetti finiti nel Forziere. */
+  items?: string[];
 }

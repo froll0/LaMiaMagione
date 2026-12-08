@@ -4,15 +4,17 @@ Gestore open-source della tua magione (i **Bastioni** della *Dungeon Master's Gu
 La magione si vede dall'alto su una mappa a quadretti: costruisci stanze, dai gli ordini ai gregari,
 concludi i turni e tira gli eventi con il d100.
 
-## Cosa fa (versione 0.3)
+## Cosa fa (versione 0.4)
 
 - **Mappa della magione**: stanze disegnate sulla griglia (Angusta 2×2, Spaziosa 4×4, Vasta 6×6), gregari, progetti in corso, difensori sulle mura.
-- **Ordini**: per ogni struttura speciale scegli l'ordine che può eseguire (per *Fabbricare* imposti oggetto e giorni), oppure metti tutta la magione su *Mantenere*.
+- **Ordini automatici**: per ogni struttura speciale scegli l'ordine e cosa devono fare i gregari (cosa fabbricare, raccogliere, comprare, ricercare…). L'app calcola costi e tempi del manuale, paga, porta avanti i lavori lunghi e consegna il risultato. Oppure metti tutta la magione su *Mantenere*.
+- **Forziere**: tutto ciò che ordini ed eventi producono, con i benefici attivi (amuleti, rune, ospiti, favori, esercito) e le loro scadenze.
 - **Ampliamenti**: strutture di base e speciali ampliabili, con costi e tempi del manuale.
 - **Costruisci**: catalogo delle strutture speciali (filtrate per livello e slot) e di base (con costo e tempi); trascini la sagoma sulla mappa e l'app controlla mura e sovrapposizioni.
 - **Fine turno**: 7 giorni passano, i progetti avanzano, la Caserma recluta, i cantieri procedono; i risultati escono come carte.
 - **Gregari**: la vista *Gregari* mostra tutti i gregari divisi per struttura, con i difensori della Caserma. Ogni gregario ha una scheda (nome, specie, carattere, stranezza, note) e un generatore casuale; il segnalino sulla mappa ha il colore della specie.
-- **Evento d100**: con *Mantenere* si tira sulla tabella degli eventi; l'Attacco tiene conto di mura e Armeria e toglie i difensori, e una struttura può restare chiusa per un turno. Col *Gregario criminale* scegli se pagare la bustarella o lasciarlo arrestare; i gregari persi vengono sostituiti a fine turno. Il Master può inserire il proprio tiro.
+- **Evento d100**: con *Mantenere* si tira sulla tabella degli eventi; l'Attacco tiene conto di mura e Armeria e toglie i difensori, e una struttura può restare chiusa per un turno. Tutti gli eventi sono applicati: bustarelle, occasioni da cogliere (con nuovo tiro), visitatori, ospiti, rifugiati, richieste d'aiuto con i difensori inviati, tesori e scoperte magiche nel Forziere. La Camera di meditazione fa tirare due volte.
+- **Incuria**: l'app conta i turni senza ordini; arrivati al livello del personaggio, i gregari abbandonano la magione. Il Master può inserire il proprio tiro.
 - **Cronaca** di tutto ciò che succede. I dati restano sul dispositivo (localStorage), senza account.
 
 ## Sviluppo

@@ -15,6 +15,15 @@ const LOG_ICON = { order: 'anvil', event: 'dice', build: 'build', info: 'scroll'
 export function Overview({ bastion, onRename, onLevel, onWalls, onDefenders, onReset }: Props) {
   return (
     <div className="panel panel--pad">
+      {bastion.abandoned && (
+        <div className="card card--bad row">
+          <Icon name="lock" size={30} />
+          <div>
+            <b className="cinzel">La magione è abbandonata</b>
+            <div className="muted">Troppi turni senza ordini: gregari e difensori se ne sono andati. Puoi ricominciare, magari tra le rovine.</div>
+          </div>
+        </div>
+      )}
       <div className="field-row">
         <label className="grow">
           Nome della magione

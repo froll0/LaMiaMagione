@@ -1,7 +1,7 @@
 {
   "name": "lamiamagione",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Gestore open-source della tua magione (Bastioni) per D&D 2024",
   "type": "module",
   "scripts": {

@@ -29,10 +29,10 @@ export function TurnResults({ bastion, results, eventDue, onEvent, onClose }: Pr
             {eventDue ? 'I gregari hanno mantenuto la magione. Ora il Master tira un evento.' : 'Nessun ordine attivo questo turno.'}
           </p>
         )}
-        {results.map((r) => {
+        {results.map((r, i) => {
           const f = getFacility(r.facilityId);
           return (
-            <article key={r.roomId} className={`result-card ${r.highlight ? `result-card--${r.highlight}` : ''}`}>
+            <article key={`${r.roomId}-${i}`} className={`result-card ${r.highlight ? `result-card--${r.highlight}` : ''}`}>
               <Art id={f.id} icon={f.icon} className="result-card__art" />
               <div className="result-card__body">
                 <span className="overline">
@@ -40,6 +40,15 @@ export function TurnResults({ bastion, results, eventDue, onEvent, onClose }: Pr
                 </span>
                 <span className="result-card__title">{r.title}</span>
                 <span className="muted">{r.detail}</span>
+                {r.items && r.items.length > 0 && (
+                  <span className="result-card__items">
+                    {r.items.map((it) => (
+                      <span key={it} className="loot">
+                        {it}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </div>
             </article>
           );

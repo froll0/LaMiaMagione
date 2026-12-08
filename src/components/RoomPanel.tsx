@@ -1,34 +1,40 @@
-import { useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { getFacility } from '../data/facilities';
 import { ORDERS } from '../data/orders';
 import { SIZES } from '../data/sizes';
 import { armoryStockCost, canEnlarge, canOrder, isShutDown, isUnderConstruction } from '../model/bastion';
+import { armyUpkeepPerDay, menagerieUsed, SETUPS, setupValue } from '../model/tasks';
 import type { Bastion, OrderId, Room } from '../model/types';
 import { Art } from './Art';
 import { HirelingToken } from './HirelingToken';
 import { Icon } from './Icon';
+import { TaskPicker } from './TaskPicker';
 
 interface Props {
   bastion: Bastion;
   room: Room;
   maintain: boolean;
   onOrder: (order: OrderId | null) => void;
-  onProject: (label: string, days: number) => void;
+  onTask: (taskId: string, params?: Record<string, string>) => void;
+  onSetup: (key: string, value: string) => void;
+  onCancelProject: () => void;
+  onDismissArmy: () => void;
+  onReleaseCreature: (index: number) => void;
   onEnlarge: () => void;
   onRemove: () => void;
   onHireling: (hirelingId: string) => void;
   onClose: () => void;
 }
 
-export function RoomPanel({ bastion, room, maintain, onOrder, onProject, onEnlarge, onRemove, onHireling, onClose }: Props) {
+export function RoomPanel({ bastion, room, maintain, onOrder, onTask, onSetup, onCancelProject, onDismissArmy, onReleaseCreature, onEnlarge, onRemove, onHireling, onClose }: Props) {
   const f = getFacility(room.facilityId);
   const size = SIZES[room.size];
   const building = isUnderConstruction(room);
   const closed = isShutDown(room);
   const enlarge = canEnlarge(bastion, room.id);
-  const [label, setLabel] = useState('');
-  const [days, setDays] = useState(7);
-  const canWork = f.kind === 'special' && !building && !closed;
+  const busy = (room.busyDays ?? 0) > 0;
+  const canWork = f.kind === 'special' && !building && !closed && !busy && !bastion.abandoned;
+  const setups = (SETUPS[f.id] ?? []).filter((d) => !d.vastOnly || room.size === 'vast');
 
   return (
     <div className="panel">
@@ -62,6 +68,16 @@ export function RoomPanel({ bastion, room, maintain, onOrder, onProject, onEnlar
             <div>
               <b className="cinzel">Chiusa per un turno</b>
               <div className="muted">Torna operativa dal turno successivo, senza costi</div>
+            </div>
+          </div>
+        )}
+
+        {busy && (
+          <div className="card row">
+            <Icon name="hammer" size={30} />
+            <div>
+              <b className="cinzel">Lavori interni</b>
+              <div className="muted">Niente ordini per altri {room.busyDays} giorni</div>
             </div>
           </div>
         )}
@@ -136,8 +152,8 @@ export function RoomPanel({ bastion, room, maintain, onOrder, onProject, onEnlar
           </div>
         )}
 
-        {canWork && room.order === 'craft' && !maintain && (
-          room.project ? (
+        {canWork && room.order && !maintain &&
+          (room.project ? (
             <div className="card row">
               <span className="ring ring--lg" style={{ '--p': room.project.daysDone / room.project.daysTotal } as CSSProperties}>
                 <span>
@@ -147,30 +163,79 @@ export function RoomPanel({ bastion, room, maintain, onOrder, onProject, onEnlar
                   <small>giorni</small>
                 </span>
               </span>
-              <div>
+              <div className="grow">
                 <b className="cinzel">{room.project.label}</b>
-                <div className="muted">In lavorazione</div>
+                <div className="muted">In lavorazione: l'ordine va mantenuto finché non è finito</div>
               </div>
+              <button type="button" className="icon-btn" onClick={() => confirm('Abbandonare il lavoro? L\'oro speso non torna.') && onCancelProject()} aria-label="Abbandona il lavoro" title="Abbandona il lavoro">
+                <Icon name="trash" size={18} />
+              </button>
             </div>
           ) : (
-            <form
-              className="card project-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (label.trim()) onProject(label.trim(), days);
-              }}
-            >
-              <label>
-                Cosa fabbricare
-                <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="es. Pozione di guarigione" />
+            <TaskPicker bastion={bastion} room={room} onTask={onTask} />
+          ))}
+
+        {setups.length > 0 && !building && (
+          <div className="setup">
+            <p className="overline">Impostazioni</p>
+            {setups.map((d) => (
+              <label key={d.key}>
+                {d.label}
+                {d.changeDays && <small className="muted"> · cambiarlo richiede {d.changeDays} giorni</small>}
+                <select
+                  value={setupValue(room, d.key)}
+                  onChange={(e) => {
+                    const had = room.setup?.[d.key] !== undefined;
+                    if (!d.changeDays || !had || confirm(`Il cambio richiede ${d.changeDays} giorni senza ordini. Procedere?`)) onSetup(d.key, e.target.value);
+                  }}
+                  disabled={busy}
+                >
+                  {d.options.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <label>
-                Giorni
-                <input type="number" min={1} value={days} onChange={(e) => setDays(Math.max(1, Number(e.target.value)))} />
-              </label>
-              <button type="submit" className="btn btn--ghost">Avvia</button>
-            </form>
-          )
+            ))}
+          </div>
+        )}
+
+        {f.id === 'war-room' && !building && (
+          <div className="card row">
+            <Icon name="banner" size={30} />
+            <div className="grow">
+              <b className="cinzel">{room.lieutenants ?? 2} luogotenenti</b>
+              <div className="muted">Ognuno toglie un dado quando la magione è attaccata</div>
+              {room.army && (
+                <div className="row wrap tight">
+                  <span>
+                    Esercito: <b>{room.army.guards}</b> guardie{room.army.mounted ? ' a cavallo' : ''} · {(armyUpkeepPerDay(room.army) * 7).toLocaleString('it-IT')} mo a turno
+                  </span>
+                  <button type="button" className="btn btn--ghost btn--sm" onClick={onDismissArmy}>
+                    Congeda
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {f.id === 'menagerie' && !building && (
+          <div className="card">
+            <b className="cinzel">Creature · {menagerieUsed(room)} / 4 posti grandi</b>
+            {(room.creatures ?? []).length === 0 ? (
+              <p className="muted small">Nessuna creatura: dai l'ordine Reclutare.</p>
+            ) : (
+              <div className="row wrap tight">
+                {room.creatures!.map((c, i) => (
+                  <button key={`${c}-${i}`} type="button" className="chip chip--btn" onClick={() => confirm(`Lasciare andare: ${c}?`) && onReleaseCreature(i)} title="Lascia andare">
+                    <Icon name="paw" size={16} /> {c}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         <div className="row wrap">

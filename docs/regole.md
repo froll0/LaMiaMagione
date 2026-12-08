@@ -23,11 +23,56 @@ Qui ci sono solo riassunti con parole nostre: per il testo completo serve il man
 | Gregari perduti: una speciale a caso perde tutti i gregari e chiude per un turno, poi arrivano i sostituti | Automatico |
 | Armeria: Commerciare la rifornisce per 100 mo + 100 per difensore, metà con una Fucina | Automatico |
 
+## Ordini delle strutture speciali
+
+| Struttura | Cosa fa l'app |
+| --- | --- |
+| Studio arcano | Focus arcano (gratis) o libro vuoto (10 mo) in 7 giorni; oggetto magico Arcano dal livello 9 |
+| Armeria, Caserma | Rifornimento e reclutamento, come sopra |
+| Giardino | Raccolto secondo il tipo (ornamentale, orto, erbe, veleni); il Giardino vasto raccoglie da entrambe le metà; cambiare tipo blocca la struttura per 21 giorni |
+| Biblioteca, Archivio, Sala dei trofei | Ricerca sull'argomento scritto: la carta ricorda al Master cosa rivelare |
+| Sala dei trofei (cimelio) | Dado: pari = oggetto magico comune (Strumenti) nel Forziere |
+| Santuario, Reliquiario | Focus sacro o talismano, gratis, nel Forziere |
+| Fucina, Officina, Laboratorio | Oggetti con gli attrezzi: metà del prezzo in materiali, un giorno ogni 10 mo, tempo diviso tra i gregari presenti (regola degli aiutanti del Manuale del Giocatore) |
+| Oggetti magici | Comune 50 mo / 5 giorni, non comune 200 mo / 10 giorni, metà per i consumabili, tempo diviso tra i gregari; dal livello 9 per Fucina, Officina e Studio arcano |
+| Laboratorio (veleno) | Fumi di othur bruciato, Essenza d'etere o Torpore a metà prezzo |
+| Serra | Pozione di guarigione superiore o una dose di veleno raro |
+| Sacrestia | Acqua santa (+1d8 ogni 100 mo, massimo 500) o oggetto magico Reliquie |
+| Scriptorium | Copia di un libro (consuma un libro vuoto del Forziere, altrimenti 25 mo), pergamene fino al 3° livello con tempi e costi del Manuale del Giocatore, stampati a 1 mo l'uno |
+| Sala da gioco | d100 sulla tabella delle vincite, oro aggiunto |
+| Stalla, Magazzino | Acquisti a prezzo pieno (Magazzino: limite 500/2.000/5.000 mo) e vendite con il ricarico del livello |
+| Cerchio di teletrasporto | Dado: pari = incantatore ospite per 14 giorni (se ne va se la magione è attaccata) |
+| Teatro | 14 giorni di prove, poi il dado del teatro (d6, d8 al 13, d10 al 17) per chi supera le prove |
+| Sala d'addestramento | Beneficio dell'istruttore scelto per 7 giorni |
+| Camera di meditazione | Al prossimo evento si tira due volte e si sceglie |
+| Serraglio | Creature della tabella col loro costo; contano come difensori; posto per 4 creature grandi |
+| Osservatorio | Dado: dispari = l'amuleto scelto |
+| Semipiano, Sancta sanctorum | Rune o riti per 7 giorni con i punti ferita temporanei calcolati sul livello |
+| Taverna | Rete di spie per 7 giorni |
+| Sede della gilda | L'incarico della gilda scelta (fornai 500 mo o favore, birrai 50 barili, muratori mura gratis, carpentieri navali, ladri, avventurieri) |
+| Sala della guerra | Luogotenenti (fino a 10, ognuno toglie un dado in attacco) ed esercito (100 guardie o 20 a cavallo per luogotenente), sfamato a 1 mo al giorno per guardia e cavallo: senza oro si scioglie |
+
+Gli ordini con valori scritti a mano (acquisti, vendite, ricerche, creature) si eseguono una volta e poi si azzerano; gli altri si ripetono ogni turno finché non li cambi.
+
+## Eventi
+
+| Evento | Cosa fa l'app |
+| --- | --- |
+| Occasione straordinaria | Paghi 500 mo e si tira un altro evento (senza ripetere l'occasione), oppure rinunci |
+| Visitatori amichevoli | +1d6 × 100 mo |
+| Ospite | d4: lettera di raccomandazione nel Forziere, dono di 1d6 × 100 mo, mercenario (+1 difensore fuori dalla caserma) o mostro che al prossimo attacco evita le perdite |
+| Scoperta magica | Pozione o pergamena non comune nel Forziere |
+| Rifugiati | 2d4 rifugiati, +1d6 × 100 mo; se ne vanno se la magione è attaccata |
+| Richiesta d'aiuto | Scegli quanti difensori mandare: 1d6 a testa, con 10 o più ricompensa piena, altrimenti metà e un difensore perso |
+| Tesoro | d100 sulla tabella: tipo di oggetto d'arte o magico, nel Forziere |
+| Incuria | Turni consecutivi senza ordini (Mantenere conta come ordine): al livello del personaggio i gregari se ne vanno |
+
 ## Lasciate al Master (per ora)
 
-- I risultati di Potenziare, Raccogliere, Ricercare e Commerciare (tranne l'Armeria): l'app segna l'ordine come eseguito.
-- Gli effetti degli altri eventi (ospiti, tesori, rifugiati…): l'app li scrive in cronaca. I difensori si correggono a mano nel pannello della magione.
+- Cosa rivelano le ricerche e quale oggetto esce dalle tabelle della DMG (l'app ne segna il tipo).
+- Le prove di Carisma del Teatro e i dettagli narrativi degli incarichi di gilda.
+- Quali difensori cadono (caserma, Serraglio o mercenario): l'app toglie il numero, le creature si lasciano andare a mano.
+- I benefici dei personaggi fuori dalla magione (amuleti, PF temporanei): l'app li elenca con la scadenza, li usa il giocatore.
 - Le mura difensive (250 mo e 10 giorni a quadretto) si segnano con una casella, non si costruiscono sulla mappa.
-- Abbandono: se per tanti turni consecutivi quanti il livello del personaggio non si danno ordini, i gregari se ne vanno.
 - La magione nuova parte con due strutture di base gratuite (una Angusta e una Spaziosa): la magione d'esempio è già costruita.
 - Specie, carattere e stranezze dei gregari sono spunti nostri per il gioco di ruolo, non regole.

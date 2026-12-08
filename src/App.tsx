@@ -12,14 +12,22 @@ import {
   sampleBastion,
   updateHireling,
   setOrder,
-  setProject,
+  setTask,
+  setSetup,
+  cancelProject,
+  dismissArmy,
+  releaseCreature,
+  takeFromStash,
+  addToStash,
+  dismissBoon,
   type BastionEvent,
 } from './model/bastion';
-import type { TurnResult } from './model/types';
+import type { Bastion, TurnResult } from './model/types';
 import { BastionMap, type BuildIntent } from './components/BastionMap';
 import { BuildPanel } from './components/BuildPanel';
 import { HirelingEditor } from './components/HirelingEditor';
 import { StaffView, type HirelingRef } from './components/StaffView';
+import { StashView } from './components/StashView';
 import { EventScreen } from './components/EventScreen';
 import { Icon } from './components/Icon';
 import { Overview } from './components/Overview';
@@ -27,11 +35,18 @@ import { RoomPanel } from './components/RoomPanel';
 import { TurnResults } from './components/TurnResults';
 import { useBastion } from './useBastion';
 
-type Mode = 'map' | 'build' | 'staff';
+type Mode = 'map' | 'build' | 'staff' | 'stash';
 type Overlay =
   | { kind: 'results'; results: TurnResult[]; eventDue: boolean }
-  | { kind: 'event'; event: BastionEvent }
+  | { kind: 'event'; event: BastionEvent; alt?: BastionEvent }
   | null;
+
+/** Tira un evento; con la Pace interiore tira anche un secondo risultato tra cui scegliere. */
+function newEvent(b: Bastion, exclude?: string): Overlay {
+  const event = rollEvent(b, undefined, undefined, exclude);
+  const alt = b.boons.some((x) => x.kind === 'meditation') ? rollEvent(b, undefined, undefined, exclude) : undefined;
+  return { kind: 'event', event, alt };
+}
 
 export default function App() {
   const [bastion, setBastion] = useBastion();
@@ -89,6 +104,13 @@ export default function App() {
             <b>{bastion.rooms.reduce((n, r) => n + r.hirelings.length, 0)}</b>
             <span className="muted">gregari</span>
           </span>
+          {(bastion.idleTurns > 0 || bastion.abandoned) && (
+            <span className="chip chip--warn" title="Turni consecutivi senza ordini: al livello del personaggio i gregari se ne vanno">
+              <Icon name="lock" size={20} className="ember" />
+              <b>{bastion.abandoned ? 'Abbandonata' : `${bastion.idleTurns}/${bastion.level}`}</b>
+              {!bastion.abandoned && <span className="muted">turni senza ordini</span>}
+            </span>
+          )}
           <span className="chip">
             <Icon name="clock" size={22} className="lilac" />
             <b>Giorno {bastion.day}</b>
@@ -106,10 +128,14 @@ export default function App() {
         <button type="button" className={mode === 'staff' ? 'nav nav--on' : 'nav'} onClick={() => switchMode('staff')} aria-label="Gregari" title="Gregari">
           <Icon name="people" />
         </button>
+        <button type="button" className={mode === 'stash' ? 'nav nav--on' : 'nav'} onClick={() => switchMode('stash')} aria-label="Forziere" title="Forziere">
+          <Icon name="gem" />
+          {bastion.stash.length + bastion.boons.length > 0 && <span className="nav__badge">{bastion.stash.length + bastion.boons.length}</span>}
+        </button>
         <button
           type="button"
           className="nav"
-          onClick={() => setOverlay({ kind: 'event', event: rollEvent(bastion) })}
+          onClick={() => setOverlay(newEvent(bastion))}
           aria-label="Tira un evento"
           title="Tira un evento"
         >
@@ -120,6 +146,13 @@ export default function App() {
       <main className="stage">
         {mode === 'staff' ? (
           <StaffView bastion={bastion} selected={hirelingRef} onSelect={setHirelingRef} />
+        ) : mode === 'stash' ? (
+          <StashView
+            bastion={bastion}
+            onTake={(id, qty) => setBastion(takeFromStash(bastion, id, qty))}
+            onAdd={(name, qty) => setBastion(addToStash(bastion, name, qty))}
+            onDismissBoon={(id) => setBastion(dismissBoon(bastion, id))}
+          />
         ) : (
         <BastionMap
           bastion={bastion}
@@ -199,7 +232,11 @@ export default function App() {
             maintain={maintain}
             onEnlarge={() => setBastion(enlargeRoom(bastion, selected.id))}
             onOrder={(o) => setBastion(setOrder(bastion, selected.id, o))}
-            onProject={(label, days) => setBastion(setProject(bastion, selected.id, label, days))}
+            onTask={(taskId, params) => setBastion(setTask(bastion, selected.id, taskId, params))}
+            onSetup={(key, value) => setBastion(setSetup(bastion, selected.id, key, value))}
+            onCancelProject={() => setBastion(cancelProject(bastion, selected.id))}
+            onDismissArmy={() => setBastion(dismissArmy(bastion, selected.id))}
+            onReleaseCreature={(i) => setBastion(releaseCreature(bastion, selected.id, i))}
             onRemove={() => {
               if (confirm(`Demolire ${getFacility(selected.facilityId).name}?`)) {
                 setBastion(removeRoom(bastion, selected.id));
@@ -229,18 +266,24 @@ export default function App() {
           bastion={bastion}
           results={overlay.results}
           eventDue={overlay.eventDue}
-          onEvent={() => setOverlay({ kind: 'event', event: rollEvent(bastion) })}
+          onEvent={() => setOverlay(newEvent(bastion))}
           onClose={() => setOverlay(null)}
         />
       )}
       {overlay?.kind === 'event' && (
         <EventScreen
+          key={`${overlay.event.roll}-${overlay.event.event.id}-${overlay.alt?.roll ?? ''}`}
           bastion={bastion}
           event={overlay.event}
-          onReroll={(forced) => setOverlay({ kind: 'event', event: rollEvent(bastion, undefined, forced) })}
+          alternative={overlay.alt}
+          onSwap={() => overlay.alt && setOverlay({ kind: 'event', event: overlay.alt, alt: overlay.event })}
+          onReroll={(forced) => setOverlay(forced ? { kind: 'event', event: rollEvent(bastion, undefined, forced) } : newEvent(bastion))}
           onConfirm={(choice) => {
-            setBastion(applyEvent(bastion, overlay.event, choice));
-            setOverlay(null);
+            const next = applyEvent(bastion, overlay.event, choice);
+            setBastion(next);
+            // Occasione colta: la magione attira attenzione e si tira un altro evento.
+            const again = overlay.event.event.id === 'extraordinary-opportunity' && choice?.pay && next.gold !== bastion.gold;
+            setOverlay(again ? newEvent(next, 'extraordinary-opportunity') : null);
           }}
         />
       )}

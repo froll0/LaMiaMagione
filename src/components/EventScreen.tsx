@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { EVENTS, formatRange } from '../data/events';
 import { getFacility } from '../data/facilities';
-import { findHireling, type BastionEvent, type EventChoice } from '../model/bastion';
+import { findHireling, guestLabel, OPPORTUNITY_COST, type BastionEvent, type EventChoice } from '../model/bastion';
 import type { Bastion } from '../model/types';
 import { Art } from './Art';
 import { HirelingToken } from './HirelingToken';
@@ -12,6 +12,9 @@ interface Props {
   event: BastionEvent;
   onReroll: (forced?: number) => void;
   onConfirm: (choice?: EventChoice) => void;
+  /** Pace interiore: il secondo tiro tra cui scegliere. */
+  alternative?: BastionEvent;
+  onSwap?: () => void;
 }
 
 function D10({ value, tone }: { value: string; tone: 'red' | 'bone' }) {
@@ -27,8 +30,9 @@ function D10({ value, tone }: { value: string; tone: 'red' | 'bone' }) {
   );
 }
 
-export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
+export function EventScreen({ bastion, event, onReroll, onConfirm, alternative, onSwap }: Props) {
   const [manual, setManual] = useState('');
+  const [send, setSend] = useState(Math.min(2, bastion.defenders));
   const isAttack = event.event.id === 'attack';
   const tensLabel = event.tens === 0 ? '00' : String(event.tens);
   const closedRoom = event.shutdownRoomId ? bastion.rooms.find((r) => r.id === event.shutdownRoomId) : undefined;
@@ -51,6 +55,15 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
             {event.event.name}
             {isAttack ? '!' : ''}
           </h1>
+          {alternative && (
+            <div className="meditation">
+              <Icon name="lotus" size={20} />
+              <span>Pace interiore: hai tirato anche</span>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={onSwap}>
+                {alternative.roll === 100 ? '00' : alternative.roll} · {alternative.event.name}
+              </button>
+            </div>
+          )}
           <div className="row wrap center">
             <button type="button" className="btn btn--ghost" onClick={() => onReroll()}>
               Ritira il d100
@@ -83,6 +96,8 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
                   Tiro di difesa · {event.attack.dice.length}d{event.attack.sides}
                   {event.attack.wallsBonus && ' · mura: −2 dadi'}
                   {event.attack.armoryUsed && ' · armeria: d8'}
+                  {event.attack.lieutenants > 0 && ` · luogotenenti: −${event.attack.lieutenants}`}
+                  {event.attack.guardian && ' · difende il mostro ospite'}
                 </p>
                 <div className="row wrap">
                   {event.attack.dice.map((d, i) => (
@@ -101,6 +116,21 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
                   </div>
                 </div>
               </>
+            )}
+            {event.event.id === 'friendly-visitors' && <Info icon="people" title={`+${event.gold} mo`} text={`Vogliono usare per poco: ${event.visitRoomId ? getFacility(bastion.rooms.find((r) => r.id === event.visitRoomId)!.facilityId).name : 'una struttura'}; gli ordini non si interrompono`} />}
+            {event.event.id === 'guest' && event.guest && <Info icon="bed" title={`Ospite (d4: ${event.guest})`} text={guestLabel(event.guest) + (event.gold ? ` · ${event.gold} mo` : '')} />}
+            {event.event.id === 'refugees' && <Info icon="people" title={`${event.refugees} rifugiati · +${event.gold} mo`} text="Restano finché non trovi loro una casa o la magione viene attaccata" />}
+            {event.event.id === 'magical-discovery' && <Info icon="flask" title="Nel Forziere" text="Una pozione o una pergamena non comune a tua scelta, gratis" />}
+            {event.event.id === 'treasure' && event.treasure && <Info icon="gem" title={event.treasure.label} text={`d100: ${event.treasure.roll} · tira sulla tabella della DMG; va nel Forziere`} />}
+            {event.event.id === 'request-for-aid' && (
+              <div className="card">
+                <b className="cinzel">Quanti difensori mandi?</b>
+                <p className="muted small">Si tira 1d6 a testa: con 10 o più ricompensa piena ({event.gold} mo), altrimenti metà e un difensore muore.</p>
+                <div className="row">
+                  <input className="input-sm" type="number" min={0} max={bastion.defenders} value={send} onChange={(e) => setSend(Math.min(bastion.defenders, Math.max(0, Number(e.target.value))))} aria-label="Difensori da mandare" />
+                  <span className="muted">su {bastion.defenders}</span>
+                </div>
+              </div>
             )}
             {closedRoom && (
               <div className="card card--bad row">
@@ -124,7 +154,25 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
                 </div>
               </div>
             )}
-            {crim && crimHireling && crimRoom ? (
+            {event.event.id === 'extraordinary-opportunity' ? (
+              <div className="row wrap push-down">
+                <button type="button" className="btn btn--gold btn--big" onClick={() => onConfirm({ pay: true })} disabled={bastion.gold < OPPORTUNITY_COST}>
+                  <span className="coin" /> Paga {OPPORTUNITY_COST} mo e tira ancora
+                </button>
+                <button type="button" className="btn btn--ghost btn--big" onClick={() => onConfirm({ pay: false })}>
+                  Lascia perdere
+                </button>
+              </div>
+            ) : event.event.id === 'request-for-aid' ? (
+              <div className="row wrap push-down">
+                <button type="button" className="btn btn--gold btn--big" onClick={() => onConfirm({ send })} disabled={send === 0}>
+                  <Icon name="shield" size={20} /> Manda {send} {send === 1 ? 'difensore' : 'difensori'}
+                </button>
+                <button type="button" className="btn btn--ghost btn--big" onClick={() => onConfirm({ send: 0 })}>
+                  Rifiuta
+                </button>
+              </div>
+            ) : crim && crimHireling && crimRoom ? (
               <>
                 <div className="card row">
                   <HirelingToken hireling={crimHireling} size={52} />
@@ -140,13 +188,13 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
                   <button
                     type="button"
                     className="btn btn--gold btn--big"
-                    onClick={() => onConfirm('pay')}
+                    onClick={() => onConfirm({ pay: true })}
                     disabled={bastion.gold < crim.bribe}
                     title={bastion.gold < crim.bribe ? 'Oro insufficiente' : undefined}
                   >
                     <span className="coin" /> Paga {crim.bribe} mo
                   </button>
-                  <button type="button" className="btn btn--danger btn--big" onClick={() => onConfirm('arrest')}>
+                  <button type="button" className="btn btn--danger btn--big" onClick={() => onConfirm({ pay: false })}>
                     <Icon name="lock" size={20} /> Lascia arrestare
                   </button>
                 </div>
@@ -176,6 +224,18 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+function Info({ icon, title, text }: { icon: string; title: string; text: string }) {
+  return (
+    <div className="card row">
+      <Icon name={icon} size={30} />
+      <div>
+        <b className="cinzel">{title}</b>
+        <div className="muted">{text}</div>
+      </div>
     </div>
   );
 }
