@@ -17,6 +17,7 @@ import {
   rollEvent,
   sampleBastion,
   setOrder,
+  updateHireling,
 } from './bastion';
 import { rollD100 } from './dice';
 import type { Bastion } from './types';
@@ -196,12 +197,71 @@ describe('eventi', () => {
   });
 });
 
+describe('gregari', () => {
+  it('Gregario criminale: pagare la bustarella lo tiene in servizio', () => {
+    const b = sampleBastion();
+    const ev = rollEvent(b, seq(0.01, face(3, 6)), 57);
+    expect(ev.criminal?.bribe).toBe(300);
+    const next = applyEvent(b, ev, 'pay');
+    expect(next.gold).toBe(b.gold - 300);
+    const h = next.rooms.find((r) => r.id === ev.criminal!.roomId)!.hirelings.find((x) => x.id === ev.criminal!.hirelingId)!;
+    expect(h.away).toBeUndefined();
+  });
+
+  it("Gregario criminale: se l'ultimo viene arrestato la struttura chiude, poi arriva un sostituto gratis", () => {
+    const b = sampleBastion();
+    const ev = rollEvent(b, seq(0.01, face(1, 6)), 57);
+    const target = b.rooms.find((r) => r.id === ev.criminal!.roomId)!;
+    expect(target.hirelings).toHaveLength(1);
+    let next = applyEvent(b, ev, 'arrest');
+    const arrested = next.rooms.find((r) => r.id === target.id)!;
+    expect(next.gold).toBe(b.gold);
+    expect(arrested.hirelings[0].away).toBe('arrested');
+    expect(arrested.shutdownTurns).toBe(1);
+    expect(canOrder(next, target.id, arrested.order ?? getFacility(target.facilityId).orders[0]).ok).toBe(false);
+    next = resolveTurn(next).bastion;
+    const after = next.rooms.find((r) => r.id === target.id)!;
+    expect(after.hirelings).toHaveLength(1);
+    expect(after.hirelings[0].away).toBeUndefined();
+    expect(after.hirelings[0].id).not.toBe(target.hirelings[0].id);
+    expect(after.shutdownTurns).toBeUndefined();
+  });
+
+  it('Gregari perduti: se ne vanno tutti da una struttura e tornano sostituiti', () => {
+    const b = sampleBastion();
+    const ev = rollEvent(b, seq(0.01), 78);
+    const id = ev.shutdownRoomId!;
+    let next = applyEvent(b, ev);
+    expect(next.rooms.find((r) => r.id === id)!.hirelings.every((h) => h.away === 'left')).toBe(true);
+    next = resolveTurn(next).bastion;
+    const r = next.rooms.find((x) => x.id === id)!;
+    expect(r.hirelings.every((h) => !h.away)).toBe(true);
+    expect(r.hirelings.length).toBe(b.rooms.find((x) => x.id === id)!.hirelings.length);
+  });
+
+  it('la scheda del gregario si modifica senza toccare gli altri', () => {
+    const b = sampleBastion();
+    const r = b.rooms.find((x) => x.hirelings.length > 0)!;
+    const next = updateHireling(b, r.id, r.hirelings[0].id, { name: 'Tobia', notes: 'ex contrabbandiere' });
+    const h = next.rooms.find((x) => x.id === r.id)!.hirelings[0];
+    expect(h).toMatchObject({ name: 'Tobia', notes: 'ex contrabbandiere', species: r.hirelings[0].species });
+    expect(b.rooms.find((x) => x.id === r.id)!.hirelings[0].name).toBe(r.hirelings[0].name);
+  });
+});
+
 describe('salvataggi', () => {
-  it('converte la versione 1 (Mantenere per stanza) nella 2', () => {
-    const old = { ...sampleBastion(), version: 1, wallsComplete: undefined, rooms: [{ ...sampleBastion().rooms[2], order: 'maintain' }] };
+  it('converte la versione 1 (Mantenere per stanza, gregari come testo) nella 3', () => {
+    const old = {
+      ...sampleBastion(),
+      version: 1,
+      wallsComplete: undefined,
+      rooms: [{ ...sampleBastion().rooms[2], order: 'maintain', hirelings: ['Ilda'] }],
+    };
     const b = migrate(old)!;
-    expect(b.version).toBe(2);
+    expect(b.version).toBe(3);
     expect(b.wallsComplete).toBe(false);
     expect(b.rooms[0].order).toBeNull();
+    expect(b.rooms[0].hirelings[0]).toMatchObject({ name: 'Ilda', species: 'Umano' });
+    expect(b.rooms[0].hirelings[0].id).toBeTruthy();
   });
 });

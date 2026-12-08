@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { EVENTS, formatRange } from '../data/events';
 import { getFacility } from '../data/facilities';
-import type { BastionEvent } from '../model/bastion';
+import { findHireling, type BastionEvent, type EventChoice } from '../model/bastion';
 import type { Bastion } from '../model/types';
 import { Art } from './Art';
+import { HirelingToken } from './HirelingToken';
 import { Icon } from './Icon';
 
 interface Props {
   bastion: Bastion;
   event: BastionEvent;
   onReroll: (forced?: number) => void;
-  onConfirm: () => void;
+  onConfirm: (choice?: EventChoice) => void;
 }
 
 function D10({ value, tone }: { value: string; tone: 'red' | 'bone' }) {
@@ -31,6 +32,11 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
   const isAttack = event.event.id === 'attack';
   const tensLabel = event.tens === 0 ? '00' : String(event.tens);
   const closedRoom = event.shutdownRoomId ? bastion.rooms.find((r) => r.id === event.shutdownRoomId) : undefined;
+  const lost = event.event.id === 'lost-hirelings';
+  const crim = event.criminal;
+  const crimHireling = crim ? findHireling(bastion, crim.roomId, crim.hirelingId) : undefined;
+  const crimRoom = crim ? bastion.rooms.find((r) => r.id === crim.roomId) : undefined;
+  const lastStanding = crimRoom ? crimRoom.hirelings.filter((h) => !h.away).length <= 1 : false;
 
   return (
     <div className={`screen screen--event ${isAttack ? 'screen--danger' : ''}`} role="dialog" aria-modal="true" aria-labelledby="event-title">
@@ -101,13 +107,55 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
                 <Icon name="lock" size={30} />
                 <div>
                   <b className="cinzel">{getFacility(closedRoom.facilityId).name} chiusa</b>
-                  <div className="muted">Non potrà essere usata nel prossimo turno</div>
+                  <div className="muted">
+                    {lost ? 'Se ne vanno tutti i gregari: ' : ''}non potrà essere usata nel prossimo turno
+                    {lost ? ', poi arrivano i sostituti' : ''}
+                  </div>
+                  {lost && (
+                    <div className="row wrap tokens-row">
+                      {closedRoom.hirelings.map((h) => (
+                        <span key={h.id} className="row tight">
+                          <HirelingToken hireling={h} size={26} />
+                          <small>{h.name}</small>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
-            <button type="button" className="btn btn--gold btn--big push-down" onClick={onConfirm}>
-              Scrivi nella cronaca
-            </button>
+            {crim && crimHireling && crimRoom ? (
+              <>
+                <div className="card row">
+                  <HirelingToken hireling={crimHireling} size={52} />
+                  <div>
+                    <b className="cinzel">{crimHireling.name}</b>
+                    <div className="muted">
+                      {crimHireling.species} · {getFacility(crimRoom.facilityId).name}
+                    </div>
+                    {lastStanding && <div className="bad small">È l'ultimo gregario: se viene arrestato la struttura chiude per un turno</div>}
+                  </div>
+                </div>
+                <div className="row wrap push-down">
+                  <button
+                    type="button"
+                    className="btn btn--gold btn--big"
+                    onClick={() => onConfirm('pay')}
+                    disabled={bastion.gold < crim.bribe}
+                    title={bastion.gold < crim.bribe ? 'Oro insufficiente' : undefined}
+                  >
+                    <span className="coin" /> Paga {crim.bribe} mo
+                  </button>
+                  <button type="button" className="btn btn--danger btn--big" onClick={() => onConfirm('arrest')}>
+                    <Icon name="lock" size={20} /> Lascia arrestare
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button type="button" className="btn btn--gold btn--big push-down" onClick={() => onConfirm()}>
+                Scrivi nella cronaca
+              </button>
+            )}
           </div>
         </article>
       </div>

@@ -41,6 +41,20 @@ export interface Project {
   daysDone: number;
 }
 
+/** Un gregario: lavora in una struttura speciale ed esegue i suoi ordini. */
+export interface Hireling {
+  id: string;
+  name: string;
+  species: string;
+  /** Tratto di carattere principale. */
+  trait: string;
+  /** Una piccola stranezza, utile per interpretarlo. */
+  quirk: string;
+  notes: string;
+  /** Assente (arrestato o andato via): verrà sostituito senza costi alla fine del prossimo turno. */
+  away?: 'arrested' | 'left';
+}
+
 /** Una stanza posata sulla mappa della magione. */
 export interface Room {
   id: string;
@@ -49,7 +63,7 @@ export interface Room {
   /** Posizione in quadretti sulla griglia. */
   x: number;
   y: number;
-  hirelings: string[];
+  hirelings: Hireling[];
   /** Ordine del turno; null = nessun ordine. */
   order: OrderId | null;
   project?: Project;
@@ -76,7 +90,7 @@ export interface LogEntry {
 }
 
 export interface Bastion {
-  version: 2;
+  version: 3;
   name: string;
   /** Livello del personaggio proprietario: determina gli slot speciali. */
   level: number;

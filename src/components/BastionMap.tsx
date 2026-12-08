@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type PointerEvent } from 'react';
 import { getFacility } from '../data/facilities';
 import { canPlace, defenderCapacity, footprint, GRID_H, GRID_W, isShutDown, isUnderConstruction, sideOf } from '../model/bastion';
 import type { Bastion, SizeId } from '../model/types';
+import { HirelingToken } from './HirelingToken';
 import { Icon } from './Icon';
 
 export interface BuildIntent {
@@ -85,10 +86,8 @@ export function BastionMap({ bastion, selectedId, onSelect, build, onPlace }: Pr
           >
             {room.hirelings.length > 0 && (
               <span className="room__tokens">
-                {room.hirelings.slice(0, 4).map((h, i) => (
-                  <span key={i} className="token" title={h}>
-                    {h.charAt(0)}
-                  </span>
+                {room.hirelings.slice(0, 4).map((h) => (
+                  <HirelingToken key={h.id} hireling={h} size={22} className="token" />
                 ))}
               </span>
             )}

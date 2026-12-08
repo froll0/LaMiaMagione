@@ -4,14 +4,15 @@ Gestore open-source della tua magione (i **Bastioni** della *Dungeon Master's Gu
 La magione si vede dall'alto su una mappa a quadretti: costruisci stanze, dai gli ordini ai gregari,
 concludi i turni e tira gli eventi con il d100.
 
-## Cosa fa (versione 0.2)
+## Cosa fa (versione 0.3)
 
 - **Mappa della magione**: stanze disegnate sulla griglia (Angusta 2×2, Spaziosa 4×4, Vasta 6×6), gregari, progetti in corso, difensori sulle mura.
 - **Ordini**: per ogni struttura speciale scegli l'ordine che può eseguire (per *Fabbricare* imposti oggetto e giorni), oppure metti tutta la magione su *Mantenere*.
 - **Ampliamenti**: strutture di base e speciali ampliabili, con costi e tempi del manuale.
 - **Costruisci**: catalogo delle strutture speciali (filtrate per livello e slot) e di base (con costo e tempi); trascini la sagoma sulla mappa e l'app controlla mura e sovrapposizioni.
 - **Fine turno**: 7 giorni passano, i progetti avanzano, la Caserma recluta, i cantieri procedono; i risultati escono come carte.
-- **Evento d100**: con *Mantenere* si tira sulla tabella degli eventi; l'Attacco tiene conto di mura e Armeria e toglie i difensori, e una struttura può restare chiusa per un turno. Il Master può inserire il proprio tiro.
+- **Gregari**: la vista *Gregari* mostra tutti i gregari divisi per struttura, con i difensori della Caserma. Ogni gregario ha una scheda (nome, specie, carattere, stranezza, note) e un generatore casuale; il segnalino sulla mappa ha il colore della specie.
+- **Evento d100**: con *Mantenere* si tira sulla tabella degli eventi; l'Attacco tiene conto di mura e Armeria e toglie i difensori, e una struttura può restare chiusa per un turno. Col *Gregario criminale* scegli se pagare la bustarella o lasciarlo arrestare; i gregari persi vengono sostituiti a fine turno. Il Master può inserire il proprio tiro.
 - **Cronaca** di tutto ciò che succede. I dati restano sul dispositivo (localStorage), senza account.
 
 ## Sviluppo
@@ -27,7 +28,7 @@ npm run build    # versione pronta da pubblicare in dist/
 
 Struttura:
 
-- `src/data/` – dati di regola: strutture, ordini, dimensioni, tabella eventi
+- `src/data/` – dati di regola (strutture, ordini, dimensioni, tabella eventi) e liste per generare i gregari
 - `src/model/` – logica pura e testata (posizionamento, costruzione, turno, eventi)
 - `src/components/` – interfaccia React
 - `public/art/` – illustrazioni (vedi sotto)

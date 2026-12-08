@@ -5,6 +5,7 @@ import { SIZES } from '../data/sizes';
 import { armoryStockCost, canEnlarge, canOrder, isShutDown, isUnderConstruction } from '../model/bastion';
 import type { Bastion, OrderId, Room } from '../model/types';
 import { Art } from './Art';
+import { HirelingToken } from './HirelingToken';
 import { Icon } from './Icon';
 
 interface Props {
@@ -15,10 +16,11 @@ interface Props {
   onProject: (label: string, days: number) => void;
   onEnlarge: () => void;
   onRemove: () => void;
+  onHireling: (hirelingId: string) => void;
   onClose: () => void;
 }
 
-export function RoomPanel({ bastion, room, maintain, onOrder, onProject, onEnlarge, onRemove, onClose }: Props) {
+export function RoomPanel({ bastion, room, maintain, onOrder, onProject, onEnlarge, onRemove, onHireling, onClose }: Props) {
   const f = getFacility(room.facilityId);
   const size = SIZES[room.size];
   const building = isUnderConstruction(room);
@@ -67,10 +69,16 @@ export function RoomPanel({ bastion, room, maintain, onOrder, onProject, onEnlar
         {room.hirelings.length > 0 && (
           <div className="hirelings">
             {room.hirelings.map((h) => (
-              <div key={h} className="hireling">
-                <span className="hireling__avatar">{h.charAt(0)}</span>
-                <span>{h}</span>
-              </div>
+              <button
+                key={h.id}
+                type="button"
+                className={`hireling ${h.away ? 'hireling--away' : ''}`}
+                onClick={() => onHireling(h.id)}
+                title={h.away ? (h.away === 'arrested' ? 'Arrestato' : 'Andato via') : 'Apri la scheda'}
+              >
+                <HirelingToken hireling={h} size={30} />
+                <span>{h.name}</span>
+              </button>
             ))}
           </div>
         )}

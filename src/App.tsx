@@ -10,6 +10,7 @@ import {
   resolveTurn,
   rollEvent,
   sampleBastion,
+  updateHireling,
   setOrder,
   setProject,
   type BastionEvent,
@@ -17,6 +18,8 @@ import {
 import type { TurnResult } from './model/types';
 import { BastionMap, type BuildIntent } from './components/BastionMap';
 import { BuildPanel } from './components/BuildPanel';
+import { HirelingEditor } from './components/HirelingEditor';
+import { StaffView, type HirelingRef } from './components/StaffView';
 import { EventScreen } from './components/EventScreen';
 import { Icon } from './components/Icon';
 import { Overview } from './components/Overview';
@@ -24,7 +27,7 @@ import { RoomPanel } from './components/RoomPanel';
 import { TurnResults } from './components/TurnResults';
 import { useBastion } from './useBastion';
 
-type Mode = 'map' | 'build';
+type Mode = 'map' | 'build' | 'staff';
 type Overlay =
   | { kind: 'results'; results: TurnResult[]; eventDue: boolean }
   | { kind: 'event'; event: BastionEvent }
@@ -37,14 +40,18 @@ export default function App() {
   const [intent, setIntent] = useState<BuildIntent | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [maintain, setMaintain] = useState(false);
+  const [hirelingRef, setHirelingRef] = useState<HirelingRef | null>(null);
 
   const selected = bastion.rooms.find((r) => r.id === selectedId) ?? null;
+  const editRoom = hirelingRef ? bastion.rooms.find((r) => r.id === hirelingRef.roomId) : undefined;
+  const editHireling = editRoom?.hirelings.find((h) => h.id === hirelingRef?.hirelingId);
   const lastEvent = bastion.log.find((e) => e.kind === 'event');
 
   function switchMode(next: Mode) {
     setMode(next);
     setIntent(null);
     setSelectedId(null);
+    setHirelingRef(null);
   }
 
   function endTurn() {
@@ -96,6 +103,9 @@ export default function App() {
         <button type="button" className={mode === 'build' ? 'nav nav--on' : 'nav'} onClick={() => switchMode('build')} aria-label="Costruisci" title="Costruisci">
           <Icon name="build" />
         </button>
+        <button type="button" className={mode === 'staff' ? 'nav nav--on' : 'nav'} onClick={() => switchMode('staff')} aria-label="Gregari" title="Gregari">
+          <Icon name="people" />
+        </button>
         <button
           type="button"
           className="nav"
@@ -108,10 +118,16 @@ export default function App() {
       </nav>
 
       <main className="stage">
+        {mode === 'staff' ? (
+          <StaffView bastion={bastion} selected={hirelingRef} onSelect={setHirelingRef} />
+        ) : (
         <BastionMap
           bastion={bastion}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setHirelingRef(null);
+          }}
           build={mode === 'build' ? intent : null}
           onPlace={(x, y) => {
             if (!intent) return;
@@ -119,6 +135,7 @@ export default function App() {
             setIntent(null);
           }}
         />
+        )}
         <div className="stage__bar">
           {mode === 'build' ? (
             <div className="ticker">
@@ -164,7 +181,15 @@ export default function App() {
       </main>
 
       <aside className="side">
-        {mode === 'build' ? (
+        {editRoom && editHireling ? (
+          <HirelingEditor
+            key={editHireling.id}
+            room={editRoom}
+            hireling={editHireling}
+            onChange={(patch) => setBastion(updateHireling(bastion, editRoom.id, editHireling.id, patch))}
+            onClose={() => setHirelingRef(null)}
+          />
+        ) : mode === 'build' ? (
           <BuildPanel bastion={bastion} intent={intent} onPick={setIntent} />
         ) : selected ? (
           <RoomPanel
@@ -181,6 +206,7 @@ export default function App() {
                 setSelectedId(null);
               }
             }}
+            onHireling={(hirelingId) => setHirelingRef({ roomId: selected.id, hirelingId })}
             onClose={() => setSelectedId(null)}
           />
         ) : (
@@ -212,8 +238,8 @@ export default function App() {
           bastion={bastion}
           event={overlay.event}
           onReroll={(forced) => setOverlay({ kind: 'event', event: rollEvent(bastion, undefined, forced) })}
-          onConfirm={() => {
-            setBastion(applyEvent(bastion, overlay.event));
+          onConfirm={(choice) => {
+            setBastion(applyEvent(bastion, overlay.event, choice));
             setOverlay(null);
           }}
         />

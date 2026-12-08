@@ -1,9 +1,10 @@
 import { getFacility, specialSlotsForLevel } from '../data/facilities';
 import { eventForRoll, type EventDef } from '../data/events';
+import { generateNpc } from '../data/npc';
 import { ORDERS, SPECIAL_ENLARGE_GOLD, TURN_DAYS } from '../data/orders';
 import { SIZES } from '../data/sizes';
 import { defaultRng, roll, rollD100, rollMany, type Rng } from './dice';
-import type { Bastion, LogEntry, OrderId, Room, SizeId, TurnResult } from './types';
+import type { Bastion, Hireling, LogEntry, OrderId, Room, SizeId, TurnResult } from './types';
 
 /*
  * Regole del capitolo 8 della DMG 2024 (Bastioni), riassunte:
@@ -57,6 +58,15 @@ export function specialRooms(b: Bastion): Room[] {
 
 export function freeSpecialSlots(b: Bastion): number {
   return specialSlotsForLevel(b.level) - specialRooms(b).length;
+}
+
+export function newHireling(rng: Rng = defaultRng): Hireling {
+  return { id: newId('hir'), ...generateNpc(rng), notes: '' };
+}
+
+/** Gregari presenti (esclusi arrestati e andati via). */
+export function activeHirelings(room: Room): Hireling[] {
+  return room.hirelings.filter((h) => !h.away);
 }
 
 export function hirelingsFor(facilityId: string, size: SizeId): number {
@@ -130,7 +140,7 @@ export function addRoom(b: Bastion, facilityId: string, size: SizeId, x: number,
     size,
     x,
     y,
-    hirelings: Array.from({ length: hirelingsFor(facilityId, size) }, (_, i) => `Gregario ${i + 1}`),
+    hirelings: Array.from({ length: hirelingsFor(facilityId, size) }, () => newHireling()),
     order: null,
     buildDaysLeft: build.days > 0 ? build.days : undefined,
   };
@@ -189,7 +199,7 @@ export function enlargeRoom(b: Bastion, roomId: string): Bastion {
     name = getFacility(r.facilityId).name;
     if (check.days > 0) return { ...r, enlargingTo: check.to, buildDaysLeft: check.days };
     const extra = hirelingsFor(r.facilityId, check.to) - r.hirelings.length;
-    const hirelings = [...r.hirelings, ...Array.from({ length: Math.max(0, extra) }, (_, i) => `Gregario ${r.hirelings.length + i + 1}`)];
+    const hirelings = [...r.hirelings, ...Array.from({ length: Math.max(0, extra) }, () => newHireling())];
     return { ...r, size: check.to, hirelings };
   });
   return {
@@ -204,6 +214,15 @@ export function enlargeRoom(b: Bastion, roomId: string): Bastion {
   };
 }
 
+export function updateHireling(b: Bastion, roomId: string, hirelingId: string, patch: Partial<Omit<Hireling, 'id'>>): Bastion {
+  return {
+    ...b,
+    rooms: b.rooms.map((r) =>
+      r.id === roomId ? { ...r, hirelings: r.hirelings.map((h) => (h.id === hirelingId ? { ...h, ...patch } : h)) } : r,
+    ),
+  };
+}
+
 /** Verifica se un ordine si può dare a una stanza. null = togliere l'ordine. */
 export function canOrder(b: Bastion, roomId: string, order: OrderId | null): Check {
   const room = b.rooms.find((r) => r.id === roomId);
@@ -212,6 +231,7 @@ export function canOrder(b: Bastion, roomId: string, order: OrderId | null): Che
   const f = getFacility(room.facilityId);
   if (!f.orders.includes(order)) return { ok: false, reason: `${f.name} non può eseguire ${ORDERS[order].name}` };
   if (!isOperational(room)) return { ok: false, reason: isShutDown(room) ? 'Chiusa per questo turno' : 'In costruzione' };
+  if (room.hirelings.length > 0 && activeHirelings(room).length === 0) return { ok: false, reason: 'Senza gregari' };
   if (order === 'recruit' && f.id === 'barrack' && b.defenders >= defenderCapacity(b)) {
     return { ok: false, reason: 'Caserma piena' };
   }
@@ -260,7 +280,11 @@ export interface BastionEvent {
   attack?: AttackResult;
   /** Struttura speciale che resta chiusa il prossimo turno (attacco senza difensori, gregari perduti). */
   shutdownRoomId?: string;
+  /** Gregario criminale: chi è e quanto costa la bustarella per tenerlo. */
+  criminal?: { roomId: string; hirelingId: string; bribe: number };
 }
+
+export type EventChoice = 'pay' | 'arrest';
 
 function randomSpecial(b: Bastion, rng: Rng): Room | undefined {
   const specials = specialRooms(b).filter((r) => !isUnderConstruction(r));
@@ -278,28 +302,63 @@ export function rollEvent(b: Bastion, rng: Rng = defaultRng, forcedRoll?: number
     if (b.defenders === 0) result.shutdownRoomId = randomSpecial(b, rng)?.id;
   }
   if (event.id === 'lost-hirelings') result.shutdownRoomId = randomSpecial(b, rng)?.id;
+  if (event.id === 'criminal-hireling') {
+    const pool = specialRooms(b).flatMap((r) => activeHirelings(r).map((h) => ({ roomId: r.id, hirelingId: h.id })));
+    if (pool.length) result.criminal = { ...pool[roll(pool.length, rng) - 1], bribe: roll(6, rng) * 100 };
+  }
   return result;
 }
 
-/** Applica un evento già tirato e lo scrive nella cronaca. */
-export function applyEvent(b: Bastion, ev: BastionEvent): Bastion {
+export function findHireling(b: Bastion, roomId: string, hirelingId: string): Hireling | undefined {
+  return b.rooms.find((r) => r.id === roomId)?.hirelings.find((h) => h.id === hirelingId);
+}
+
+/**
+ * Applica un evento già tirato e lo scrive nella cronaca.
+ * `choice` serve al Gregario criminale: pagare la bustarella o lasciarlo arrestare.
+ */
+export function applyEvent(b: Bastion, ev: BastionEvent, choice: EventChoice = 'arrest'): Bastion {
   const lost = ev.attack?.lost ?? 0;
-  const closed = ev.shutdownRoomId ? b.rooms.find((r) => r.id === ev.shutdownRoomId) : undefined;
+  let shutdownRoomId = ev.shutdownRoomId;
+  let gold = b.gold;
+  let rooms = b.rooms;
   const parts: string[] = [];
+
+  if (ev.criminal) {
+    const { roomId, hirelingId, bribe } = ev.criminal;
+    const who = findHireling(b, roomId, hirelingId)?.name ?? 'Un gregario';
+    if (choice === 'pay' && gold >= bribe) {
+      gold -= bribe;
+      parts.push(`${who} resta: bustarella di ${bribe} mo`);
+    } else {
+      rooms = rooms.map((r) =>
+        r.id === roomId ? { ...r, hirelings: r.hirelings.map((h) => (h.id === hirelingId ? { ...h, away: 'arrested' as const } : h)) } : r,
+      );
+      parts.push(`${who} è stato arrestato`);
+      const room = rooms.find((r) => r.id === roomId)!;
+      if (activeHirelings(room).length === 0) shutdownRoomId = roomId;
+    }
+  }
+  if (ev.event.id === 'lost-hirelings' && shutdownRoomId) {
+    rooms = rooms.map((r) => (r.id === shutdownRoomId ? { ...r, hirelings: r.hirelings.map((h) => ({ ...h, away: 'left' as const })) } : r));
+  }
+
+  const closed = shutdownRoomId ? rooms.find((r) => r.id === shutdownRoomId) : undefined;
   if (ev.attack) {
     parts.push(`${ev.attack.dice.length}d${ev.attack.sides}: ${ev.attack.dice.join(', ')}`);
     parts.push(lost === 0 ? 'nessun difensore perso' : `${lost} ${lost === 1 ? 'difensore perso' : 'difensori persi'}`);
-  } else {
+  } else if (!ev.criminal) {
     parts.push(ev.event.summary);
   }
   if (closed) parts.push(`${getFacility(closed.facilityId).name} chiusa per un turno`);
   return {
     ...b,
+    gold,
     defenders: b.defenders - lost,
-    rooms: b.rooms.map((r) => {
+    rooms: rooms.map((r) => {
       let next = r;
       if (ev.attack?.armoryUsed && r.facilityId === 'armory') next = { ...next, stocked: false };
-      if (r.id === ev.shutdownRoomId) next = { ...next, shutdownTurns: 1 };
+      if (r.id === shutdownRoomId) next = { ...next, shutdownTurns: 1 };
       return next;
     }),
     log: withLog(b, { kind: 'event', title: ev.event.name, detail: parts.join(' · '), roll: ev.roll }),
@@ -383,10 +442,22 @@ export function resolveTurn(b: Bastion, opts: { maintain?: boolean } = {}): Turn
   for (const r of results) {
     entries.push(log(next, { kind: 'order', title: `${getFacility(r.facilityId).name}: ${r.title}`, detail: r.detail }));
   }
+
+  // Chi era assente (arrestato o andato via) viene sostituito senza costi a fine turno.
+  const staffed = rooms.map((room): Room => {
+    if (!room.hirelings.some((h) => h.away)) return room;
+    const hirelings = room.hirelings.map((h) => {
+      if (!h.away) return h;
+      const fresh = newHireling();
+      entries.push(log(next, { kind: 'info', title: `${getFacility(room.facilityId).name}: arriva ${fresh.name}`, detail: `al posto di ${h.name}` }));
+      return fresh;
+    });
+    return { ...room, hirelings };
+  });
   if (maintain) entries.push(log(next, { kind: 'info', title: 'Mantenere: la magione è stata curata dai gregari' }));
 
   return {
-    bastion: { ...next, rooms, defenders, gold, log: [...entries.reverse(), ...b.log] },
+    bastion: { ...next, rooms: staffed, defenders, gold, log: [...entries.reverse(), ...b.log] },
     results,
     eventDue: maintain,
   };
@@ -395,21 +466,28 @@ export function resolveTurn(b: Bastion, opts: { maintain?: boolean } = {}): Turn
 /** Porta un salvataggio di una versione precedente al formato attuale. */
 export function migrate(raw: unknown): Bastion | null {
   if (!raw || typeof raw !== 'object') return null;
-  const data = raw as Record<string, unknown> & { version?: number; rooms?: Room[] };
-  if (data.version === 2) return data as unknown as Bastion;
-  if (data.version === 1 && Array.isArray(data.rooms)) {
-    return {
-      ...(data as unknown as Bastion),
-      version: 2,
-      wallsComplete: false,
-      rooms: data.rooms.map((r) => ({ ...r, order: (r.order as string) === 'maintain' ? null : r.order })),
-    };
-  }
-  return null;
+  type Old = Omit<Room, 'hirelings' | 'order'> & { hirelings: (string | Hireling)[]; order: string | null };
+  const data = raw as Record<string, unknown> & { version?: number; rooms?: Old[]; wallsComplete?: boolean };
+  if (!Array.isArray(data.rooms) || ![1, 2, 3].includes(data.version ?? 0)) return null;
+  if (data.version === 3) return data as unknown as Bastion;
+  // v1: Mantenere per stanza; v1-v2: gregari come semplici nomi.
+  return {
+    ...(data as unknown as Bastion),
+    version: 3,
+    wallsComplete: data.wallsComplete ?? false,
+    rooms: data.rooms.map((r) => ({
+      ...r,
+      order: r.order === 'maintain' ? null : (r.order as OrderId | null),
+      hirelings: r.hirelings.map((h) =>
+        typeof h === 'string' ? { id: newId('hir'), name: h, species: 'Umano', trait: '', quirk: '', notes: '' } : h,
+      ),
+    })),
+  };
 }
 
 /** Una magione d'esempio per il primo avvio. */
 export function sampleBastion(): Bastion {
+  const h = (name: string, species: string, trait: string, quirk: string): Hireling => ({ id: newId('hir'), name, species, trait, quirk, notes: '' });
   const room = (facilityId: string, size: SizeId, x: number, y: number, extra: Partial<Room> = {}): Room => ({
     id: newId('room'),
     facilityId,
@@ -421,7 +499,7 @@ export function sampleBastion(): Bastion {
     ...extra,
   });
   return {
-    version: 2,
+    version: 3,
     name: 'Rocca di Brinaluce',
     level: 9,
     turn: 1,
@@ -430,11 +508,15 @@ export function sampleBastion(): Bastion {
     defenders: 8,
     wallsComplete: false,
     rooms: [
-      room('barrack', 'roomy', 1, 1, { hirelings: ['Aldo'], order: 'recruit' }),
-      room('smithy', 'roomy', 6, 1, { hirelings: ['Borin', 'Mara'], order: 'craft', project: { label: 'Spada lunga +1', daysTotal: 10, daysDone: 0 } }),
-      room('library', 'roomy', 11, 1, { hirelings: ['Elian'] }),
+      room('barrack', 'roomy', 1, 1, { hirelings: [h('Aldo Ferraguto', 'Umano', 'Ex soldato disciplinato', 'zoppica per una vecchia ferita')], order: 'recruit' }),
+      room('smithy', 'roomy', 6, 1, {
+        hirelings: [h('Borin Sassofondo', 'Nano', 'Orgoglioso del proprio mestiere', 'canta mentre batte il ferro'), h('Mara Tizzone', 'Halfling', 'Curioso di tutto', 'colleziona sassi lisci')],
+        order: 'craft',
+        project: { label: 'Spada lunga +1', daysTotal: 10, daysDone: 0 },
+      }),
+      room('library', 'roomy', 11, 1, { hirelings: [h('Elian Lanterna', 'Elfo', 'Distratto ma geniale', 'tiene un diario segreto')] }),
       room('bedroom', 'roomy', 16, 1),
-      room('garden', 'roomy', 1, 6, { hirelings: ['Selva'], order: 'harvest' }),
+      room('garden', 'roomy', 1, 6, { hirelings: [h('Selva Malva', 'Gnomo', 'Ottimista incrollabile', 'parla alle piante')], order: 'harvest' }),
       room('courtyard', 'vast', 7, 6),
       room('kitchen', 'cramped', 14, 6),
       room('storage', 'cramped', 17, 6),
