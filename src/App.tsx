@@ -1,0 +1,207 @@
+import { useState } from 'react';
+import { getFacility } from './data/facilities';
+import { TURN_DAYS } from './data/orders';
+import {
+  addRoom,
+  applyEvent,
+  defenderCapacity,
+  removeRoom,
+  resolveTurn,
+  rollEvent,
+  sampleBastion,
+  setOrder,
+  setProject,
+  type BastionEvent,
+} from './model/bastion';
+import type { TurnResult } from './model/types';
+import { BastionMap, type BuildIntent } from './components/BastionMap';
+import { BuildPanel } from './components/BuildPanel';
+import { EventScreen } from './components/EventScreen';
+import { Icon } from './components/Icon';
+import { Overview } from './components/Overview';
+import { RoomPanel } from './components/RoomPanel';
+import { TurnResults } from './components/TurnResults';
+import { useBastion } from './useBastion';
+
+type Mode = 'map' | 'build';
+type Overlay =
+  | { kind: 'results'; results: TurnResult[]; eventDue: boolean }
+  | { kind: 'event'; event: BastionEvent }
+  | null;
+
+export default function App() {
+  const [bastion, setBastion] = useBastion();
+  const [mode, setMode] = useState<Mode>('map');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [intent, setIntent] = useState<BuildIntent | null>(null);
+  const [overlay, setOverlay] = useState<Overlay>(null);
+
+  const selected = bastion.rooms.find((r) => r.id === selectedId) ?? null;
+  const lastEvent = bastion.log.find((e) => e.kind === 'event');
+
+  function switchMode(next: Mode) {
+    setMode(next);
+    setIntent(null);
+    setSelectedId(null);
+  }
+
+  function endTurn() {
+    const outcome = resolveTurn(bastion);
+    setBastion(outcome.bastion);
+    setOverlay({ kind: 'results', results: outcome.results, eventDue: outcome.eventDue });
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <Icon name="castle" size={36} className="gold" strokeWidth={1.5} />
+          <div>
+            <div className="brand__name">{bastion.name}</div>
+            <div className="muted small">
+              Bastione di livello {bastion.level} · Turno {bastion.turn}
+            </div>
+          </div>
+        </div>
+        <div className="hud">
+          <span className="chip">
+            <span className="coin" />
+            <b>{bastion.gold.toLocaleString('it-IT')}</b>
+            <span className="muted">mo</span>
+          </span>
+          <span className="chip">
+            <Icon name="shield" size={22} className="ember" />
+            <b>{bastion.defenders}</b>
+            <span className="muted">/ {defenderCapacity(bastion)} difensori</span>
+          </span>
+          <span className="chip">
+            <Icon name="people" size={22} className="teal" />
+            <b>{bastion.rooms.reduce((n, r) => n + r.hirelings.length, 0)}</b>
+            <span className="muted">gregari</span>
+          </span>
+          <span className="chip">
+            <Icon name="clock" size={22} className="lilac" />
+            <b>Giorno {bastion.day}</b>
+          </span>
+        </div>
+      </header>
+
+      <nav className="sidenav" aria-label="Modalità">
+        <button type="button" className={mode === 'map' ? 'nav nav--on' : 'nav'} onClick={() => switchMode('map')} aria-label="Mappa" title="Mappa">
+          <Icon name="map" />
+        </button>
+        <button type="button" className={mode === 'build' ? 'nav nav--on' : 'nav'} onClick={() => switchMode('build')} aria-label="Costruisci" title="Costruisci">
+          <Icon name="build" />
+        </button>
+        <button
+          type="button"
+          className="nav"
+          onClick={() => setOverlay({ kind: 'event', event: rollEvent(bastion) })}
+          aria-label="Tira un evento"
+          title="Tira un evento"
+        >
+          <Icon name="dice" />
+        </button>
+      </nav>
+
+      <main className="stage">
+        <BastionMap
+          bastion={bastion}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          build={mode === 'build' ? intent : null}
+          onPlace={(x, y) => {
+            if (!intent) return;
+            setBastion(addRoom(bastion, intent.facilityId, intent.size, x, y));
+            setIntent(null);
+          }}
+        />
+        <div className="stage__bar">
+          {mode === 'build' ? (
+            <div className="ticker">
+              {intent ? (
+                <>
+                  <b className="cinzel">{getFacility(intent.facilityId).name}</b>
+                  <span className="muted">Clicca su uno spazio libero della mappa</span>
+                  <button type="button" className="btn btn--ghost" onClick={() => setIntent(null)}>
+                    Annulla
+                  </button>
+                </>
+              ) : (
+                <span className="muted">Scegli una stanza dal catalogo</span>
+              )}
+            </div>
+          ) : (
+            <div className="ticker">
+              {lastEvent ? (
+                <>
+                  <span className="ticker__badge">{lastEvent.roll ?? '•'}</span>
+                  <span>
+                    {lastEvent.title}
+                    {lastEvent.detail && <span className="muted"> · {lastEvent.detail}</span>}
+                  </span>
+                </>
+              ) : (
+                <span className="muted">Dai gli ordini alle stanze, poi concludi il turno.</span>
+              )}
+            </div>
+          )}
+          <button type="button" className="btn btn--gold btn--big" onClick={endTurn}>
+            Fine turno · {TURN_DAYS} giorni <Icon name="arrow" size={20} strokeWidth={2.4} />
+          </button>
+        </div>
+      </main>
+
+      <aside className="side">
+        {mode === 'build' ? (
+          <BuildPanel bastion={bastion} intent={intent} onPick={setIntent} />
+        ) : selected ? (
+          <RoomPanel
+            key={selected.id}
+            room={selected}
+            onOrder={(o) => setBastion(setOrder(bastion, selected.id, o))}
+            onProject={(label, days) => setBastion(setProject(bastion, selected.id, label, days))}
+            onRemove={() => {
+              if (confirm(`Demolire ${getFacility(selected.facilityId).name}?`)) {
+                setBastion(removeRoom(bastion, selected.id));
+                setSelectedId(null);
+              }
+            }}
+            onClose={() => setSelectedId(null)}
+          />
+        ) : (
+          <Overview
+            bastion={bastion}
+            onRename={(name) => setBastion({ ...bastion, name })}
+            onLevel={(level) => setBastion({ ...bastion, level })}
+            onReset={() => {
+              setBastion(sampleBastion());
+              setSelectedId(null);
+            }}
+          />
+        )}
+      </aside>
+
+      {overlay?.kind === 'results' && (
+        <TurnResults
+          bastion={bastion}
+          results={overlay.results}
+          eventDue={overlay.eventDue}
+          onEvent={() => setOverlay({ kind: 'event', event: rollEvent(bastion) })}
+          onClose={() => setOverlay(null)}
+        />
+      )}
+      {overlay?.kind === 'event' && (
+        <EventScreen
+          bastion={bastion}
+          event={overlay.event}
+          onReroll={(forced) => setOverlay({ kind: 'event', event: rollEvent(bastion, undefined, forced) })}
+          onConfirm={() => {
+            setBastion(applyEvent(bastion, overlay.event));
+            setOverlay(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
