@@ -20,6 +20,7 @@ luce calda, pittura digitale, colori ricchi, nessun personaggio in primo piano, 
 | `stable` | Stalla | una stalla con cavalli e balle di fieno |
 | `courtyard` | Cortile | un cortile lastricato con una fontana al centro |
 
+Già presenti: Fucina, Biblioteca, Giardino, Caserma, Laboratorio, Serra, Scriptorium, Stalla, Cortile ed evento Attacco.
 Le altre strutture seguono la stessa formula (id in `src/data/facilities.ts`).
 
 ## Altro

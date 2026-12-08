@@ -35,7 +35,7 @@ Struttura:
 
 L'app cerca un'immagine `public/art/<id>.webp` per ogni struttura (es. `smithy.webp` per la Fucina,
 gli id sono in `src/data/facilities.ts`). Finché manca, mostra l'icona. Formato consigliato: 16:10,
-almeno 800 px di larghezza. Gli spunti per generarle sono in [`docs/arte.md`](docs/arte.md).
+almeno 800 px di larghezza. Gli eventi usano `event-<id>.webp` (es. `event-attack.webp`). Gli spunti per generarle sono in [`docs/arte.md`](docs/arte.md).
 
 ## Regole e diritti
 

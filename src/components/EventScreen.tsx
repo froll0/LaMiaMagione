@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { EVENTS, formatRange } from '../data/events';
 import type { BastionEvent } from '../model/bastion';
 import type { Bastion } from '../model/types';
+import { Art } from './Art';
 import { Icon } from './Icon';
 
 interface Props {
@@ -63,9 +64,7 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
         </section>
 
         <article className="event__card" style={{ borderColor: event.event.color }}>
-          <div className="event__art">
-            <Icon name={isAttack ? 'swords' : 'dice'} size={96} strokeWidth={1} />
-          </div>
+          <Art key={event.event.id} id={`event-${event.event.id}`} icon={isAttack ? 'swords' : 'dice'} className="event__art" />
           <div className="event__body">
             <p className="overline">Evento · {formatRange(event.event)}</p>
             <h2 className="event__title">{event.event.name}</h2>
