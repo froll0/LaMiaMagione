@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react';
 import { getFacility } from '../data/facilities';
-import { canPlace, defenderCapacity, GRID_H, GRID_W, isUnderConstruction, sideOf } from '../model/bastion';
+import { canPlace, defenderCapacity, footprint, GRID_H, GRID_W, isShutDown, isUnderConstruction, sideOf } from '../model/bastion';
 import type { Bastion, SizeId } from '../model/types';
 import { Icon } from './Icon';
 
@@ -64,22 +64,23 @@ export function BastionMap({ bastion, selectedId, onSelect, build, onPlace }: Pr
 
       {bastion.rooms.map((room) => {
         const f = getFacility(room.facilityId);
-        const s = sideOf(room.size);
+        const s = footprint(room);
         const building = isUnderConstruction(room);
+        const closed = isShutDown(room);
         const selected = room.id === selectedId;
         const progress = room.project ? room.project.daysDone / room.project.daysTotal : null;
         return (
           <button
             key={room.id}
             type="button"
-            className={`room floor-${f.floor} ${selected ? 'room--selected' : ''} ${building ? 'room--building' : ''} ${f.kind === 'special' ? 'room--special' : ''}`}
+            className={`room floor-${f.floor} ${selected ? 'room--selected' : ''} ${building ? 'room--building' : ''} ${f.kind === 'special' ? 'room--special' : ''} ${closed ? 'room--closed' : ''}`}
             style={box(room.x, room.y, s, s)}
             onClick={(e) => {
               e.stopPropagation();
               if (!build) onSelect(room.id);
             }}
             aria-pressed={selected}
-            aria-label={`${f.name}${building ? ', in costruzione' : ''}`}
+            aria-label={`${f.name}${building ? ', in costruzione' : ''}${closed ? ', chiusa' : ''}`}
             tabIndex={build ? -1 : 0}
           >
             {room.hirelings.length > 0 && (
@@ -96,7 +97,8 @@ export function BastionMap({ bastion, selectedId, onSelect, build, onPlace }: Pr
                 <span>{room.project!.daysDone}</span>
               </span>
             )}
-            <Icon name={building ? 'hammer' : f.icon} className="room__icon" strokeWidth={1.5} />
+            {room.stocked && <span className="room__badge" title="Armeria rifornita">d8</span>}
+            <Icon name={building ? 'hammer' : closed ? 'lock' : f.icon} className="room__icon" strokeWidth={1.5} />
             {s > 2 && <span className="room__label">{f.name}</span>}
             {building && <span className="room__days">{room.buildDaysLeft} g</span>}
           </button>

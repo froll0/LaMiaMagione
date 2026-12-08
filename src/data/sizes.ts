@@ -11,7 +11,7 @@ export interface SizeDef {
   enlarge?: { to: SizeId; gold: number; days: number };
 }
 
-// Valori da verificare sul capitolo Bastioni della DMG 2024.
+// Verificati sulla DMG 2024 (tabelle Facility Space, Adding e Enlarging Basic Facilities).
 export const SIZES: Record<SizeId, SizeDef> = {
   cramped: {
     id: 'cramped',

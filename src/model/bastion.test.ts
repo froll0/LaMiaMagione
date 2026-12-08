@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { eventForRoll } from '../data/events';
-import { specialSlotsForLevel } from '../data/facilities';
+import { getFacility, specialSlotsForLevel } from '../data/facilities';
 import {
   addRoom,
   applyEvent,
+  armoryStockCost,
   canBuild,
+  canEnlarge,
+  canOrder,
   canPlace,
   defenderCapacity,
+  enlargeRoom,
+  migrate,
   resolveTurn,
+  rollAttack,
   rollEvent,
   sampleBastion,
   setOrder,
@@ -21,13 +27,27 @@ function seq(...values: number[]) {
   return () => values[i++ % values.length];
 }
 
+/** Valore dell'rng che produce `face` su un dado a `sides` facce. */
+const face = (n: number, sides: number) => (n - 0.5) / sides;
+
 function empty(level = 9): Bastion {
   return { ...sampleBastion(), level, rooms: [], defenders: 0 };
 }
 
-describe('slot speciali', () => {
-  it('seguono il livello del personaggio', () => {
+const room = (b: Bastion, facilityId: string) => b.rooms.find((r) => r.facilityId === facilityId)!;
+
+describe('dati verificati', () => {
+  it('slot speciali per livello', () => {
     expect([4, 5, 9, 13, 17, 20].map(specialSlotsForLevel)).toEqual([0, 2, 4, 5, 6, 6]);
+  });
+
+  it('dimensioni, gregari e requisiti corretti', () => {
+    expect(getFacility('stable').size).toBe('roomy');
+    expect(getFacility('stable').enlargeTo).toBe('vast');
+    expect(getFacility('teleportation-circle').prerequisite).toBeUndefined();
+    expect(getFacility('guildhall').prerequisite).toBeDefined();
+    expect(getFacility('workshop').hirelingsVast).toBe(5);
+    expect(getFacility('pub').hirelingsVast).toBe(4);
   });
 });
 
@@ -45,8 +65,7 @@ describe('costruzione', () => {
   it('le speciali sono gratis ma limitate da livello e slot', () => {
     const b = empty(5);
     expect(canBuild(b, 'laboratory', 'roomy')).toEqual({ ok: false, reason: 'Richiede il livello 9' });
-    const one = addRoom(b, 'smithy', 'roomy', 1, 1);
-    const two = addRoom(one, 'garden', 'roomy', 6, 1);
+    const two = addRoom(addRoom(b, 'smithy', 'roomy', 1, 1), 'garden', 'roomy', 6, 1);
     expect(two.gold).toBe(b.gold);
     expect(canBuild(two, 'library', 'roomy').ok).toBe(false);
   });
@@ -57,6 +76,41 @@ describe('costruzione', () => {
     expect(b.rooms[0].buildDaysLeft).toBe(45);
     expect(canBuild({ ...b, gold: 100 }, 'kitchen', 'cramped').ok).toBe(false);
   });
+
+  it('i cantieri finiscono col passare dei turni', () => {
+    let b = addRoom(empty(), 'parlor', 'cramped', 1, 1);
+    for (let i = 0; i < 3; i++) b = resolveTurn(b).bastion;
+    expect(b.rooms[0].buildDaysLeft).toBeUndefined();
+  });
+});
+
+describe('ampliamento', () => {
+  it('una base sale di una categoria con oro e tempo, occupando subito lo spazio', () => {
+    let b = addRoom({ ...empty(), gold: 5000 }, 'storage', 'cramped', 1, 1);
+    b = { ...b, rooms: b.rooms.map((r) => ({ ...r, buildDaysLeft: undefined })) };
+    const id = b.rooms[0].id;
+    expect(canEnlarge(b, id)).toEqual({ ok: true, to: 'roomy', gold: 500, days: 25 });
+    b = enlargeRoom(b, id);
+    expect(b.gold).toBe(4000);
+    expect(canPlace(b, 'cramped', 3, 3).ok).toBe(false);
+    for (let i = 0; i < 4; i++) b = resolveTurn(b).bastion;
+    expect(b.rooms[0].size).toBe('roomy');
+  });
+
+  it('le speciali ampliabili costano 2.000 mo e guadagnano gregari', () => {
+    let b = addRoom({ ...empty(), gold: 2500 }, 'workshop', 'roomy', 1, 1);
+    expect(b.rooms[0].hirelings).toHaveLength(3);
+    b = enlargeRoom(b, b.rooms[0].id);
+    expect(b.rooms[0].size).toBe('vast');
+    expect(b.rooms[0].hirelings).toHaveLength(5);
+    expect(b.gold).toBe(500);
+  });
+
+  it('rifiuta chi non si può ampliare o non ha spazio', () => {
+    const b = { ...sampleBastion(), gold: 9999 };
+    expect(canEnlarge(b, room(b, 'smithy').id).ok).toBe(false);
+    expect(canEnlarge(b, room(b, 'barrack').id).ok).toBe(false); // la Fucina è accanto
+  });
 });
 
 describe('turno', () => {
@@ -65,35 +119,38 @@ describe('turno', () => {
     expect(defenderCapacity(b)).toBe(12);
     const first = resolveTurn(b);
     b = first.bastion;
-    expect(b.turn).toBe(2);
-    expect(b.day).toBe(8);
-    expect(b.defenders).toBe(12);
-    const smithy = b.rooms.find((r) => r.facilityId === 'smithy')!;
-    expect(smithy.project?.daysDone).toBe(7);
+    expect([b.turn, b.day, b.defenders]).toEqual([2, 8, 12]);
+    expect(room(b, 'smithy').project?.daysDone).toBe(7);
     expect(first.eventDue).toBe(false);
+    expect(canOrder(b, room(b, 'barrack').id, 'recruit').ok).toBe(false);
 
     const second = resolveTurn(b);
-    expect(second.bastion.defenders).toBe(12);
     expect(second.results.find((r) => r.facilityId === 'smithy')?.highlight).toBe('magic');
-    expect(second.bastion.rooms.find((r) => r.facilityId === 'smithy')!.project).toBeUndefined();
+    expect(room(second.bastion, 'smithy').project).toBeUndefined();
   });
 
-  it("chiede un evento quando tutte le speciali mantengono", () => {
-    let b = sampleBastion();
-    for (const r of b.rooms) b = setOrder(b, r.id, 'maintain');
-    expect(resolveTurn(b).eventDue).toBe(true);
-  });
-
-  it('completa i cantieri', () => {
-    let b = addRoom(empty(), 'parlor', 'cramped', 1, 1);
-    for (let i = 0; i < 3; i++) b = resolveTurn(b).bastion;
-    expect(b.rooms[0].buildDaysLeft).toBeUndefined();
-  });
-
-  it('rifiuta ordini non permessi', () => {
+  it('Mantenere vale per tutta la magione: nessun ordine eseguito, evento dovuto', () => {
     const b = sampleBastion();
-    const smithy = b.rooms.find((r) => r.facilityId === 'smithy')!;
-    expect(() => setOrder(b, smithy.id, 'recruit')).toThrow();
+    const out = resolveTurn(b, { maintain: true });
+    expect(out.eventDue).toBe(true);
+    expect(out.results).toHaveLength(0);
+    expect(out.bastion.defenders).toBe(8);
+    expect(room(out.bastion, 'smithy').project?.daysDone).toBe(0);
+  });
+
+  it('rifiuta ordini non permessi e accetta "nessun ordine"', () => {
+    const b = sampleBastion();
+    expect(() => setOrder(b, room(b, 'smithy').id, 'recruit')).toThrow();
+    expect(setOrder(b, room(b, 'smithy').id, null).rooms.find((r) => r.facilityId === 'smithy')!.order).toBeNull();
+  });
+
+  it("Commerciare rifornisce l'Armeria (metà prezzo con la Fucina)", () => {
+    let b = addRoom({ ...sampleBastion(), level: 13 }, 'armory', 'roomy', 1, 11);
+    b = setOrder(b, room(b, 'armory').id, 'trade');
+    expect(armoryStockCost(b)).toBe(450);
+    const out = resolveTurn(b).bastion;
+    expect(room(out, 'armory').stocked).toBe(true);
+    expect(out.gold).toBe(1240 - 650); // rifornita con 12 difensori dopo il reclutamento
   });
 });
 
@@ -109,12 +166,42 @@ describe('eventi', () => {
     expect(rollD100(seq(0.5, 0.3)).total).toBe(53);
   });
 
-  it("l'attacco toglie un difensore per ogni 1", () => {
+  it("l'attacco toglie un difensore per ogni 1 su 6d6", () => {
     const b = sampleBastion();
-    // d100 → 53 (attacco), poi 6d6: 1, 4, 1, 6, 3, 5
-    const ev = rollEvent(b, seq(0.5, 0.3, 0, 0.5, 0, 0.9, 0.4, 0.7));
-    expect(ev.event.id).toBe('attack');
+    const ev = rollEvent(b, seq(0.5, 0.3, ...[1, 4, 1, 6, 3, 5].map((n) => face(n, 6))));
     expect(ev.attack?.dice).toEqual([1, 4, 1, 6, 3, 5]);
     expect(applyEvent(b, ev).defenders).toBe(6);
+  });
+
+  it('mura complete: 4 dadi; Armeria rifornita: d8 e poi si svuota', () => {
+    let b = addRoom({ ...sampleBastion(), level: 13, wallsComplete: true }, 'armory', 'roomy', 1, 11);
+    b = { ...b, rooms: b.rooms.map((r) => (r.facilityId === 'armory' ? { ...r, stocked: true } : r)) };
+    const atk = rollAttack(b, seq(face(1, 8)));
+    expect(atk.dice).toHaveLength(4);
+    expect(atk.sides).toBe(8);
+    const after = applyEvent(b, { tens: 50, units: 3, roll: 53, event: eventForRoll(53), attack: atk });
+    expect(room(after, 'armory').stocked).toBe(false);
+    expect(after.defenders).toBe(4);
+  });
+
+  it('senza difensori una struttura speciale chiude per un turno', () => {
+    const b = { ...sampleBastion(), defenders: 0 };
+    const ev = rollEvent(b, seq(0.5, 0.3, 0.5));
+    expect(ev.shutdownRoomId).toBeDefined();
+    let next = applyEvent(b, ev);
+    const closed = next.rooms.find((r) => r.id === ev.shutdownRoomId)!;
+    expect(closed.shutdownTurns).toBe(1);
+    next = resolveTurn(next).bastion;
+    expect(next.rooms.find((r) => r.id === closed.id)!.shutdownTurns).toBeUndefined();
+  });
+});
+
+describe('salvataggi', () => {
+  it('converte la versione 1 (Mantenere per stanza) nella 2', () => {
+    const old = { ...sampleBastion(), version: 1, wallsComplete: undefined, rooms: [{ ...sampleBastion().rooms[2], order: 'maintain' }] };
+    const b = migrate(old)!;
+    expect(b.version).toBe(2);
+    expect(b.wallsComplete).toBe(false);
+    expect(b.rooms[0].order).toBeNull();
   });
 });

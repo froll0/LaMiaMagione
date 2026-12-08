@@ -4,13 +4,14 @@ Gestore open-source della tua magione (i **Bastioni** della *Dungeon Master's Gu
 La magione si vede dall'alto su una mappa a quadretti: costruisci stanze, dai gli ordini ai gregari,
 concludi i turni e tira gli eventi con il d100.
 
-## Cosa fa (versione 0.1)
+## Cosa fa (versione 0.2)
 
 - **Mappa della magione**: stanze disegnate sulla griglia (Angusta 2×2, Spaziosa 4×4, Vasta 6×6), gregari, progetti in corso, difensori sulle mura.
-- **Ordini**: per ogni struttura speciale scegli tra gli ordini che può eseguire o *Mantenere*; per *Fabbricare* imposti oggetto e giorni.
+- **Ordini**: per ogni struttura speciale scegli l'ordine che può eseguire (per *Fabbricare* imposti oggetto e giorni), oppure metti tutta la magione su *Mantenere*.
+- **Ampliamenti**: strutture di base e speciali ampliabili, con costi e tempi del manuale.
 - **Costruisci**: catalogo delle strutture speciali (filtrate per livello e slot) e di base (con costo e tempi); trascini la sagoma sulla mappa e l'app controlla mura e sovrapposizioni.
 - **Fine turno**: 7 giorni passano, i progetti avanzano, la Caserma recluta, i cantieri procedono; i risultati escono come carte.
-- **Evento d100**: se tutte le stanze sono su *Mantenere* si tira sulla tabella degli eventi; l'Attacco tira i dadi di difesa e toglie i difensori. Il Master può inserire il proprio tiro.
+- **Evento d100**: con *Mantenere* si tira sulla tabella degli eventi; l'Attacco tiene conto di mura e Armeria e toglie i difensori, e una struttura può restare chiusa per un turno. Il Master può inserire il proprio tiro.
 - **Cronaca** di tutto ciò che succede. I dati restano sul dispositivo (localStorage), senza account.
 
 ## Sviluppo
@@ -41,5 +42,6 @@ almeno 800 px di larghezza. Gli eventi usano `event-<id>.webp` (es. `event-attac
 
 LaMiaMagione è un progetto di fan, non affiliato a Wizards of the Coast. Il progetto contiene solo
 dati meccanici (nomi, livelli, dimensioni, ordini, fasce del d100) e descrizioni scritte da noi:
-per il testo completo delle regole serve il manuale. I valori sono ancora **da verificare**:
-se trovi un errore apri una issue.
+per il testo completo delle regole serve il manuale. I dati sono stati verificati sulla DMG 2024:
+cosa fa l'app in automatico e cosa resta al Master è in [`docs/regole.md`](docs/regole.md).
+Se trovi un errore apri una issue.

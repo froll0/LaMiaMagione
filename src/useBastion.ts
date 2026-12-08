@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { sampleBastion } from './model/bastion';
+import { migrate, sampleBastion } from './model/bastion';
 import type { Bastion } from './model/types';
 
 const KEY = 'lamiamagione.bastion.v1';
@@ -8,8 +8,8 @@ function load(): Bastion {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Bastion;
-      if (parsed.version === 1) return parsed;
+      const parsed = migrate(JSON.parse(raw));
+      if (parsed) return parsed;
     }
   } catch {
     // Dati corrotti o storage non disponibile: si riparte dalla magione d'esempio.

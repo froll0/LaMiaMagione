@@ -2,7 +2,6 @@ export type OrderId =
   | 'craft'
   | 'empower'
   | 'harvest'
-  | 'maintain'
   | 'recruit'
   | 'research'
   | 'trade';
@@ -20,9 +19,13 @@ export interface FacilityDef {
   kind: FacilityKind;
   /** Livello minimo del personaggio (solo strutture speciali). */
   level?: 5 | 9 | 13 | 17;
-  /** Dimensione predefinita. Le strutture di base possono essere di qualunque dimensione. */
+  /** Dimensione con cui nasce. Le strutture di base possono essere di qualunque dimensione. */
   size: SizeId;
+  /** Per le speciali ampliabili: dimensione massima raggiungibile (per 2.000 mo). */
+  enlargeTo?: SizeId;
   hirelings: number;
+  /** Gregari quando la struttura è Vasta, se cambiano con l'ampliamento. */
+  hirelingsVast?: number;
   orders: OrderId[];
   prerequisite?: string;
   floor: Floor;
@@ -47,10 +50,17 @@ export interface Room {
   x: number;
   y: number;
   hirelings: string[];
-  order: OrderId;
+  /** Ordine del turno; null = nessun ordine. */
+  order: OrderId | null;
   project?: Project;
-  /** Giorni di lavori rimasti (strutture di base in costruzione). */
+  /** Giorni di lavori rimasti (strutture di base in costruzione o ampliamento). */
   buildDaysLeft?: number;
+  /** Dimensione che avrà a fine lavori di ampliamento. */
+  enlargingTo?: SizeId;
+  /** Turni in cui resta chiusa (danneggiata da un attacco o senza gregari). */
+  shutdownTurns?: number;
+  /** Solo Armeria: equipaggiamento pronto per il prossimo attacco. */
+  stocked?: boolean;
 }
 
 export type LogKind = 'order' | 'event' | 'build' | 'info';
@@ -66,7 +76,7 @@ export interface LogEntry {
 }
 
 export interface Bastion {
-  version: 1;
+  version: 2;
   name: string;
   /** Livello del personaggio proprietario: determina gli slot speciali. */
   level: number;
@@ -74,6 +84,8 @@ export interface Bastion {
   day: number;
   gold: number;
   defenders: number;
+  /** Il bastione è interamente circondato da mura difensive. */
+  wallsComplete: boolean;
   rooms: Room[];
   log: LogEntry[];
 }
@@ -81,7 +93,7 @@ export interface Bastion {
 export interface TurnResult {
   roomId: string;
   facilityId: string;
-  order: OrderId;
+  order: OrderId | 'maintain';
   title: string;
   detail: string;
   highlight?: 'magic' | 'good' | 'bad';

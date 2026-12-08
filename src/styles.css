@@ -301,3 +301,23 @@ input, select { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1
   .room__label { display: none; }
   .side { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
 }
+
+/* ---------- Regole verificate: Mantenere, chiusure, armeria ---------- */
+.switch { flex-direction: row; align-items: center; gap: 10px; min-height: 58px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line); background: rgba(28, 23, 18, .9); color: var(--text); cursor: pointer; white-space: nowrap; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch__track { position: relative; width: 40px; height: 22px; border-radius: 11px; background: #3d3226; transition: background .15s; flex: none; }
+.switch__track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--soft); transition: transform .15s; }
+.switch--on { border-color: var(--teal); }
+.switch--on .switch__track { background: var(--teal); }
+.switch--on .switch__track::after { transform: translateX(18px); background: #fff; }
+.switch input:focus-visible + .switch__track { outline: 2px solid var(--gold); outline-offset: 2px; }
+.switch b { display: block; font-size: 15px; line-height: 1.1; }
+.switch small { font-size: 12px; color: var(--muted); }
+.check { flex-direction: row; align-items: center; gap: 10px; color: var(--text); }
+.check input { min-height: 0; width: 20px; height: 20px; accent-color: var(--gold); flex: none; }
+.card--bad { border-color: #6a2a1c; background: #24120d; }
+.order small { font-size: 10px; color: var(--muted); }
+.order:disabled { opacity: .5; }
+.btn:disabled { opacity: .55; }
+.room--closed { filter: grayscale(.8) brightness(.6); border-color: #6a2a1c; }
+.room__badge { position: absolute; bottom: .5cqw; right: .5cqw; padding: 0 .6cqw; border-radius: 4px; background: var(--magic); color: #fff; font-size: max(9px, 1.1cqw); font-weight: 700; }

@@ -26,7 +26,7 @@ export function TurnResults({ bastion, results, eventDue, onEvent, onClose }: Pr
       <div className="cards">
         {results.length === 0 && (
           <p className="muted">
-            {eventDue ? 'Tutte le stanze erano su Mantenere: è il momento di tirare un evento.' : 'Nessun ordine attivo questo turno.'}
+            {eventDue ? 'I gregari hanno mantenuto la magione. Ora il Master tira un evento.' : 'Nessun ordine attivo questo turno.'}
           </p>
         )}
         {results.map((r) => {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { EVENTS, formatRange } from '../data/events';
+import { getFacility } from '../data/facilities';
 import type { BastionEvent } from '../model/bastion';
 import type { Bastion } from '../model/types';
 import { Art } from './Art';
@@ -29,6 +30,7 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
   const [manual, setManual] = useState('');
   const isAttack = event.event.id === 'attack';
   const tensLabel = event.tens === 0 ? '00' : String(event.tens);
+  const closedRoom = event.shutdownRoomId ? bastion.rooms.find((r) => r.id === event.shutdownRoomId) : undefined;
 
   return (
     <div className={`screen screen--event ${isAttack ? 'screen--danger' : ''}`} role="dialog" aria-modal="true" aria-labelledby="event-title">
@@ -73,6 +75,8 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
               <>
                 <p className="overline">
                   Tiro di difesa · {event.attack.dice.length}d{event.attack.sides}
+                  {event.attack.wallsBonus && ' · mura: −2 dadi'}
+                  {event.attack.armoryUsed && ' · armeria: d8'}
                 </p>
                 <div className="row wrap">
                   {event.attack.dice.map((d, i) => (
@@ -91,6 +95,15 @@ export function EventScreen({ bastion, event, onReroll, onConfirm }: Props) {
                   </div>
                 </div>
               </>
+            )}
+            {closedRoom && (
+              <div className="card card--bad row">
+                <Icon name="lock" size={30} />
+                <div>
+                  <b className="cinzel">{getFacility(closedRoom.facilityId).name} chiusa</b>
+                  <div className="muted">Non potrà essere usata nel prossimo turno</div>
+                </div>
+              </div>
             )}
             <button type="button" className="btn btn--gold btn--big push-down" onClick={onConfirm}>
               Scrivi nella cronaca

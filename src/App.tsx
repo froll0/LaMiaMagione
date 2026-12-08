@@ -5,6 +5,7 @@ import {
   addRoom,
   applyEvent,
   defenderCapacity,
+  enlargeRoom,
   removeRoom,
   resolveTurn,
   rollEvent,
@@ -35,6 +36,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [intent, setIntent] = useState<BuildIntent | null>(null);
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [maintain, setMaintain] = useState(false);
 
   const selected = bastion.rooms.find((r) => r.id === selectedId) ?? null;
   const lastEvent = bastion.log.find((e) => e.kind === 'event');
@@ -46,8 +48,9 @@ export default function App() {
   }
 
   function endTurn() {
-    const outcome = resolveTurn(bastion);
+    const outcome = resolveTurn(bastion, { maintain });
     setBastion(outcome.bastion);
+    setMaintain(false);
     setOverlay({ kind: 'results', results: outcome.results, eventDue: outcome.eventDue });
   }
 
@@ -146,6 +149,14 @@ export default function App() {
               )}
             </div>
           )}
+          <label className={`switch ${maintain ? 'switch--on' : ''}`} title="Tutta la magione su Mantenere: nessun ordine, si tira un evento">
+            <input type="checkbox" checked={maintain} onChange={(e) => setMaintain(e.target.checked)} />
+            <span className="switch__track" aria-hidden="true" />
+            <span>
+              <b>Mantenere</b>
+              <small>tutta la magione</small>
+            </span>
+          </label>
           <button type="button" className="btn btn--gold btn--big" onClick={endTurn}>
             Fine turno · {TURN_DAYS} giorni <Icon name="arrow" size={20} strokeWidth={2.4} />
           </button>
@@ -158,7 +169,10 @@ export default function App() {
         ) : selected ? (
           <RoomPanel
             key={selected.id}
+            bastion={bastion}
             room={selected}
+            maintain={maintain}
+            onEnlarge={() => setBastion(enlargeRoom(bastion, selected.id))}
             onOrder={(o) => setBastion(setOrder(bastion, selected.id, o))}
             onProject={(label, days) => setBastion(setProject(bastion, selected.id, label, days))}
             onRemove={() => {
@@ -174,6 +188,8 @@ export default function App() {
             bastion={bastion}
             onRename={(name) => setBastion({ ...bastion, name })}
             onLevel={(level) => setBastion({ ...bastion, level })}
+            onWalls={(wallsComplete) => setBastion({ ...bastion, wallsComplete })}
+            onDefenders={(defenders) => setBastion({ ...bastion, defenders })}
             onReset={() => {
               setBastion(sampleBastion());
               setSelectedId(null);
