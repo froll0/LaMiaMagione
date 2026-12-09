@@ -4,6 +4,8 @@ Gestore open-source della tua magione (i **Bastioni** della *Dungeon Master's Gu
 La magione si vede dall'alto su una mappa a quadretti: costruisci stanze, dai gli ordini ai gregari,
 concludi i turni e tira gli eventi con il d100.
 
+**Provala online:** <https://froll0.github.io/LaMiaMagione/> (i dati restano nel tuo browser).
+
 ## Cosa fa (versione 0.4)
 
 - **Mappa della magione**: stanze disegnate sulla griglia (Angusta 2×2, Spaziosa 4×4, Vasta 6×6), gregari, progetti in corso, difensori sulle mura.
