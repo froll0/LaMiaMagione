@@ -80,7 +80,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <Icon name="castle" size={36} className="gold" strokeWidth={1.5} />
+          <img className="brand__logo" src="./logo.webp" alt="" width={44} height={44} />
           <div>
             <div className="brand__name">{bastion.name}</div>
             <div className="muted small">
